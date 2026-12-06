@@ -1,0 +1,144 @@
+# kube-prometheus-stack values for the Talos test cluster.
+#
+# All UIs are served through the existing ingress-nginx LoadBalancer
+# (NGINX_IP / 10.50.0.222) with certificates from step-ca.
+
+crds:
+  enabled: true
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: step-ca-acme
+    hosts:
+      - ${GRAFANA_HOST}
+    path: /
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - ${GRAFANA_HOST}
+
+  persistence:
+    enabled: true
+    storageClassName: local-path
+    accessModes:
+      - ReadWriteOnce
+    size: 2Gi
+
+  # Allow dashboards and datasources from other namespaces (GitLab later).
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+prometheus:
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: step-ca-acme
+    hosts:
+      - ${PROMETHEUS_HOST}
+    paths:
+      - /
+    pathType: Prefix
+    tls:
+      - secretName: prometheus-tls
+        hosts:
+          - ${PROMETHEUS_HOST}
+
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 8GiB
+
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 2Gi
+
+    storageSpec:
+      # Talos/containerd currently mis-mounts hostPath subPaths (the
+      # "prometheus-db" subPath ends up as the container overlay instead of
+      # the PVC). Mount the PVC root directly at /prometheus.
+      disableMountSubPath: true
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 10Gi
+
+    # Pick up ServiceMonitors/PodMonitors/Rules from every namespace, so
+    # GitLab and GitLab Runner can be added later without changing this release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector: {}
+    podMonitorNamespaceSelector: {}
+    probeNamespaceSelector: {}
+    ruleNamespaceSelector: {}
+
+alertmanager:
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: step-ca-acme
+    hosts:
+      - ${ALERTMANAGER_HOST}
+    paths:
+      - /
+    pathType: Prefix
+    tls:
+      - secretName: alertmanager-tls
+        hosts:
+          - ${ALERTMANAGER_HOST}
+
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+
+# Talos runs these control plane components on localhost, so the default
+# ServiceMonitor endpoints are not scrapeable. Nodes, kubelet/cAdvisor,
+# kube-state-metrics, node-exporter, the API server and CoreDNS are monitored.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false

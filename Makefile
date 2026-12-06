@@ -1,4 +1,4 @@
-.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx talosctl
+.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx monitoring talosctl
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -31,3 +31,6 @@ cert-manager:
 
 nginx:
 	./scripts/install-nginx.sh
+
+monitoring:
+	./scripts/install-monitoring.sh

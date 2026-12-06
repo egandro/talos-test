@@ -1,0 +1,150 @@
+# Monitoring
+
+`make monitoring` installs `kube-prometheus-stack` (Prometheus, Grafana,
+Alertmanager, node-exporter and kube-state-metrics) into the `monitoring`
+namespace. `local-path-provisioner` is installed as the default StorageClass if
+the cluster has none.
+
+All UIs use the existing ingress-nginx LoadBalancer on `vmbr1`:
+`10.50.0.222`.
+
+## Endpoints and default credentials
+
+| Endpoint | URL | Authentication |
+| --- | --- | --- |
+| Grafana | <https://grafana.lab.home.arpa> | `admin` / `GRAFANA_ADMIN_PASSWORD` |
+| Prometheus | <https://prometheus.lab.home.arpa> | none |
+| Alertmanager | <https://alertmanager.lab.home.arpa> | none |
+
+Grafana's default password is **`changeme`** (`GRAFANA_ADMIN_PASSWORD` in
+`env.sample` and the script default). The current value is in `.env`.
+
+Prometheus and Alertmanager have no login: anyone who can reach
+`10.50.0.222` can open them. They are only exposed on the internal lab network.
+Add ingress basic-auth later if the lab network is not trusted.
+
+To change the Grafana password, update `GRAFANA_ADMIN_PASSWORD` in `.env` and
+run `make monitoring` again. The script detects the changed secret and restarts
+Grafana so it picks up the new password.
+
+## DNS
+
+The hostnames must exist before `make monitoring` runs, because step-ca uses
+them for the ACME HTTP-01 challenge. All three point at the ingress address.
+
+`/etc/hosts` on the workstation, and
+`../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts`:
+
+```text
+10.50.0.222 grafana.lab.home.arpa
+10.50.0.222 prometheus.lab.home.arpa
+10.50.0.222 alertmanager.lab.home.arpa
+```
+
+The certificates are issued by the `step-ca-acme` ClusterIssuer
+(`grafana-tls`, `prometheus-tls`, `alertmanager-tls`).
+
+## Freelens metrics
+
+The Freelens message *"Metrics are not available due to missing or invalid
+Prometheus configuration"* means Freelens has no working Prometheus provider
+configured. Configure it per cluster under **Settings → Metrics → Prometheus**:
+
+- Service: `monitoring/kube-prometheus-stack-prometheus`
+- Port: `9090`
+- Path: `/`
+
+In older Freelens versions the same value is entered as a single field:
+
+```text
+monitoring/kube-prometheus-stack-prometheus:9090/
+```
+
+or use **Auto-detect** / **Prometheus Operator** if the Freelens version still
+offers it.
+
+Known issue: **Freelens 1.8.0** broke auto-detection for kube-prometheus-stack
+(and removed the custom Prometheus Operator URL). It reports exactly this
+message. Use a newer Freelens release once the fix from
+[freelensapp/freelens#1529](https://github.com/freelensapp/freelens/pull/1529)
+is included, or downgrade to 1.7.0. The Prometheus stack itself is healthy;
+verify with:
+
+```bash
+kubectl -n monitoring get pods
+```
+
+Freelens still uses metrics-server for some pod-list columns. This stack does
+not install metrics-server, so `kubectl top` will remain unavailable until it is
+installed separately. Grafana, Prometheus and the cluster/node views work from
+this stack alone.
+
+## Storage
+
+`local-path-provisioner` stores data on the node's EPHEMERAL partition under
+`/var/local-path-provisioner`:
+
+- Prometheus: 10 Gi, 7 days / 8 GiB retention
+- Grafana: 2 Gi
+- Alertmanager: 1 Gi
+
+Prometheus uses `storageSpec.disableMountSubPath: true` because Talos's
+hostPath `subPath` handling currently mounts the wrong directory (the container
+overlay instead of the PVC). Without it Prometheus fails with:
+
+```text
+open /prometheus/queries.active: permission denied
+```
+
+Storage is node-local and pinned to the node that first mounts the volume.
+Prometheus cannot move to another node while keeping its data; this is
+acceptable for the test lab. GitLab should use shared storage
+(NFS/Proxmox-backed) later.
+
+## Scrape targets
+
+Enabled: API server, kubelet/cAdvisor, CoreDNS, node-exporter,
+kube-state-metrics, Alertmanager, Grafana and the Prometheus Operator.
+
+Disabled because Talos keeps these on localhost:
+`kubeControllerManager`, `kubeScheduler`, `kubeProxy` and `kubeEtcd`.
+
+Etcd metrics can be enabled later with a Talos machine-config patch:
+
+```yaml
+cluster:
+  etcd:
+    extraArgs:
+      listen-metrics-urls: http://0.0.0.0:2381
+```
+
+then set `kubeEtcd.enabled: true` and point `kubeEtcd.endpoints` at the control
+plane node IPs.
+
+## GitLab later
+
+Prometheus already discovers ServiceMonitors, PodMonitors and PrometheusRules in
+all namespaces. Grafana's dashboard sidecar also searches all namespaces. When
+GitLab and GitLab Runner are installed:
+
+- disable GitLab's bundled Prometheus and point it at this stack, or
+- add ServiceMonitors for GitLab and a PodMonitor for the runners (metrics port
+  `9252`), and
+- load the GitLab dashboards as ConfigMaps labelled
+  `grafana_dashboard: "1"`.
+
+No change to the monitoring release is needed for those steps.
+
+## Uninstall
+
+```bash
+./scripts/install-monitoring.sh --uninstall
+```
+
+This removes the Helm release, the `monitoring` namespace, its PVCs and the
+Prometheus Operator CRDs. `local-path-provisioner` is kept because GitLab will
+use it. To remove it as well:
+
+```bash
+helm uninstall local-path-provisioner -n local-path-storage
+```

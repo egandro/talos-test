@@ -15,6 +15,7 @@ make cluster   # install Talos, bootstrap Kubernetes, configure MetalLB
 make info-vms  # show each VM and its vmbr1 IP
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make nginx         # install ingress-nginx + a demo site with a step-ca cert
+make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
 ```
 
 `make destroy-vms` removes all `talos-*` VMs unconditionally.
@@ -46,6 +47,9 @@ The lab dnsmasq serves static records from
 ```text
 10.50.0.30  talos-api.lab.home.arpa
 10.50.0.222 nginx.lab.home.arpa
+10.50.0.222 grafana.lab.home.arpa
+10.50.0.222 prometheus.lab.home.arpa
+10.50.0.222 alertmanager.lab.home.arpa
 10.50.0.16  ca.lab.home.arpa
 ```
 
@@ -65,6 +69,51 @@ to the lab dnsmasq.
 `make nginx` installs ingress-nginx with its LoadBalancer pinned to
 `10.50.0.222` and deploys a demo nginx at `https://nginx.lab.home.arpa` with a
 certificate from step-ca (`nginx-demo-tls`).
+
+## Monitoring
+
+`make monitoring` installs [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
+(Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics) into the
+`monitoring` namespace.
+
+All UIs share the ingress-nginx address `10.50.0.222`:
+
+| Endpoint | URL | Authentication |
+| --- | --- | --- |
+| Grafana | `https://grafana.lab.home.arpa` | `admin` / `GRAFANA_ADMIN_PASSWORD` (default `changeme`) |
+| Prometheus | `https://prometheus.lab.home.arpa` | none |
+| Alertmanager | `https://alertmanager.lab.home.arpa` | none |
+
+See [`docs/monitoring.md`](docs/monitoring.md) for credentials, Freelens
+configuration, storage and uninstall details.
+
+Add the DNS records above before running `make monitoring`: step-ca needs
+to resolve these names for the ACME HTTP-01 challenge. Certificates are issued
+by the `step-ca-acme` ClusterIssuer.
+
+The script installs `local-path-provisioner` as the default StorageClass if the
+cluster has none. Prometheus keeps 7 days / 8 GiB in a 10 Gi volume, Grafana
+uses 2 Gi and Alertmanager 1 Gi. Local storage is node-local; GitLab will need
+a larger shared storage backend later.
+
+Prometheus is configured to discover ServiceMonitors, PodMonitors and
+PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches all
+namespaces, so GitLab and GitLab Runner dashboards can be added later without
+changing the monitoring release.
+
+Talos runs the control plane components on localhost, so the
+`kubeControllerManager`, `kubeScheduler`, `kubeProxy` and `kubeEtcd` scrape
+targets are disabled. Nodes, kubelet/cAdvisor, kube-state-metrics,
+node-exporter, the API server and CoreDNS are monitored. Etcd metrics can be
+enabled later with a Talos machine-config patch that exposes port `2381`.
+
+Remove the stack with:
+
+```bash
+./scripts/install-monitoring.sh --uninstall
+```
+
+`local-path-provisioner` is kept because GitLab will use it.
 
 ### Kubeconfig
 

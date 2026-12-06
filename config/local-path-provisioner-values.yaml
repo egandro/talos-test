@@ -1,0 +1,16 @@
+# Local Path Provisioner for Talos.
+#
+# Talos keeps /opt on the read-only root filesystem, so the default
+# /opt/local-path-provisioner path cannot be used. /var lives on the writable
+# EPHEMERAL partition.
+storageClass:
+  create: true
+  defaultClass: true
+  name: local-path
+  reclaimPolicy: Delete
+  volumeBindingMode: WaitForFirstConsumer
+
+nodePathMap:
+  - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
+    paths:
+      - /var/local-path-provisioner
