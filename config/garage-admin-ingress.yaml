@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: garage-admin
+  namespace: gitlab-deps
+  annotations:
+    cert-manager.io/cluster-issuer: step-ca-acme
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: garage-admin.lab.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: garage-admin
+                port:
+                  number: 3903
+  tls:
+    - hosts:
+        - garage-admin.lab.home.arpa
+      secretName: garage-admin-tls

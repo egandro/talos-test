@@ -1,0 +1,283 @@
+# GitLab CE chart values for the Talos test cluster.
+#
+# External dependencies installed by the other scripts:
+#   postgresql.gitlab-deps.svc.cluster.local (PostgreSQL 17)
+#   valkey-master.gitlab-deps.svc.cluster.local (Valkey 7.2)
+#   garage.garage.svc.cluster.local:3900 (Garage S3)
+#
+# All HTTP(S) traffic goes through ingress-nginx at NGINX_IP. SSH
+# (gitlab-shell) shares the same MetalLB IP on port GITLAB_SSH_PORT.
+
+global:
+  edition: ce
+
+  hosts:
+    domain: ${LAB_DOMAIN}
+    https: true
+    gitlab:
+      name: ${GITLAB_HOST}
+    registry:
+      name: ${REGISTRY_HOST}
+    ssh: ${GITLAB_HOST}
+
+  shell:
+    port: ${GITLAB_SSH_PORT}
+
+  ingress:
+    enabled: true
+    apiVersion: networking.k8s.io/v1
+    class: nginx
+    configureCertmanager: false
+    annotations:
+      cert-manager.io/cluster-issuer: step-ca-acme
+    tls:
+      enabled: true
+
+  hpa:
+    apiVersion: autoscaling/v2
+
+  pdb:
+    apiVersion: policy/v1
+
+  batch:
+    cronJob:
+      apiVersion: batch/v1
+
+  initialRootPassword:
+    secret: gitlab-initial-root-password
+    key: password
+
+  monitoring:
+    enabled: true
+
+  gatewayApi:
+    enabled: false
+    installEnvoy: false
+
+  kas:
+    enabled: false
+
+  minio:
+    enabled: false
+
+  psql:
+    host: postgresql.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local
+    port: 5432
+    username: gitlab
+    database: gitlabhq_production
+    password:
+      secret: gitlab-postgresql-password
+      key: password
+      useSecret: true
+
+  redis:
+    host: valkey-master.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local
+    port: 6379
+    auth:
+      enabled: true
+      secret: gitlab-valkey-password
+      key: valkey-password
+
+  appConfig:
+    object_store:
+      enabled: true
+      proxy_download: true
+      connection:
+        secret: gitlab-object-storage
+        key: config
+    lfs:
+      enabled: true
+      bucket: git-lfs
+    artifacts:
+      enabled: true
+      bucket: gitlab-artifacts
+    uploads:
+      enabled: true
+      bucket: gitlab-uploads
+    packages:
+      enabled: true
+      bucket: gitlab-packages
+    externalDiffs:
+      enabled: true
+      bucket: gitlab-mr-diffs
+    terraformState:
+      enabled: true
+      bucket: gitlab-terraform-state
+    ciSecureFiles:
+      enabled: true
+      bucket: gitlab-ci-secure-files
+    dependencyProxy:
+      enabled: true
+      bucket: gitlab-dependency-proxy
+
+installCertmanager: false
+certmanager:
+  installCRDs: false
+
+nginx-ingress:
+  enabled: false
+
+prometheus:
+  install: false
+
+gitlab-runner:
+  install: false
+
+gitlab-zoekt:
+  install: false
+
+openbao:
+  install: false
+
+traefik:
+  install: false
+
+haproxy:
+  install: false
+
+shared-secrets:
+  enabled: true
+
+gitlab:
+  webservice:
+    minReplicas: 1
+    maxReplicas: 1
+    workerProcesses: 1
+    deployment:
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+      startupProbe:
+        httpGet:
+          path: /-/readiness
+          port: 8080
+        failureThreshold: 90
+        periodSeconds: 10
+        timeoutSeconds: 5
+      livenessProbe:
+        initialDelaySeconds: 60
+        periodSeconds: 30
+        timeoutSeconds: 10
+        failureThreshold: 6
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+    ingress:
+      tls:
+        secretName: gitlab-tls
+
+  sidekiq:
+    minReplicas: 1
+    maxReplicas: 1
+    concurrency: 10
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    livenessProbe:
+      initialDelaySeconds: 90
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 6
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+    metrics:
+      enabled: true
+      podMonitor:
+        enabled: true
+
+  gitaly:
+    persistence:
+      size: 10Gi
+      storageClass: local-path
+    resources:
+      requests:
+        cpu: 100m
+        memory: 500Mi
+      limits:
+        memory: 1Gi
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+
+  gitlab-shell:
+    # gitlab-sshd supports Prometheus metrics; OpenSSH does not.
+    sshDaemon: gitlab-sshd
+    minReplicas: 1
+    maxReplicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    service:
+      type: LoadBalancer
+      annotations:
+        metallb.io/allow-shared-ip: nginx
+        metallb.io/loadBalancerIPs: ${NGINX_IP}
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+
+  gitlab-exporter:
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+    resources:
+      requests:
+        cpu: 50m
+        memory: 100Mi
+
+  toolbox:
+    backups:
+      objectStorage:
+        config:
+          secret: gitlab-object-storage-s3cmd
+          key: config
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+
+  migrations:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+
+registry:
+  hpa:
+    minReplicas: 1
+    maxReplicas: 1
+  storage:
+    secret: gitlab-registry-storage
+    key: config
+  ingress:
+    enabled: true
+    tls:
+      enabled: true
+      secretName: registry-tls
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true

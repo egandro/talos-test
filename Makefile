@@ -1,4 +1,4 @@
-.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx monitoring talosctl
+.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx monitoring metrics-server postgresql valkey garage garage-token gitlab talosctl
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -34,3 +34,22 @@ nginx:
 
 monitoring:
 	./scripts/install-monitoring.sh
+
+metrics-server:
+	./scripts/install-metrics-server.sh
+
+postgresql:
+	./scripts/install-postgresql.sh
+
+valkey:
+	./scripts/install-valkey.sh
+
+garage:
+	./scripts/install-garage.sh
+
+garage-token:
+	kubectl -n gitlab-deps get secret garage-admin-token \
+	  -o jsonpath='{.data.admin-token}' | base64 -d; echo
+
+gitlab:
+	./scripts/install-gitlab.sh

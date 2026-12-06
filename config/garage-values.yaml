@@ -1,0 +1,60 @@
+# Single-node Garage (S3-compatible object storage) for GitLab.
+garage:
+  singleNode: true
+  replicationFactor: "1"
+  s3:
+    api:
+      region: garage
+
+deployment:
+  replicaCount: 1
+
+persistence:
+  enabled: true
+  meta:
+    storageClass: local-path
+    size: 1Gi
+  data:
+    storageClass: local-path
+    size: 10Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+monitoring:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+
+environment:
+  - name: GARAGE_ADMIN_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: garage-admin-token
+        key: admin-token
+
+service:
+  admin:
+    enabled: true
+
+ingress:
+  s3:
+    api:
+      enabled: true
+      className: nginx
+      annotations:
+        cert-manager.io/cluster-issuer: step-ca-acme
+      hosts:
+        - host: garage.lab.home.arpa
+          paths:
+            - path: /
+              pathType: Prefix
+      tls:
+        - secretName: garage-s3-tls
+          hosts:
+            - garage.lab.home.arpa

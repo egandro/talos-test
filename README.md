@@ -16,6 +16,12 @@ make info-vms  # show each VM and its vmbr1 IP
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make nginx         # install ingress-nginx + a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
+make metrics-server # install metrics-server for kubectl top / HPA
+make postgresql    # external PostgreSQL for GitLab
+make valkey        # external Valkey for GitLab
+make garage        # external Garage S3 storage for GitLab
+make garage-token  # print the Garage web admin token
+make gitlab        # install GitLab CE and its container registry
 ```
 
 `make destroy-vms` removes all `talos-*` VMs unconditionally.
@@ -50,6 +56,12 @@ The lab dnsmasq serves static records from
 10.50.0.222 grafana.lab.home.arpa
 10.50.0.222 prometheus.lab.home.arpa
 10.50.0.222 alertmanager.lab.home.arpa
+10.50.0.222 gitlab.lab.home.arpa
+10.50.0.222 registry.lab.home.arpa
+10.50.0.222 valkey.lab.home.arpa
+10.50.0.222 postgres.lab.home.arpa
+10.50.0.222 garage.lab.home.arpa
+10.50.0.222 garage-admin.lab.home.arpa
 10.50.0.16  ca.lab.home.arpa
 ```
 
@@ -93,8 +105,8 @@ by the `step-ca-acme` ClusterIssuer.
 
 The script installs `local-path-provisioner` as the default StorageClass if the
 cluster has none. Prometheus keeps 7 days / 8 GiB in a 10 Gi volume, Grafana
-uses 2 Gi and Alertmanager 1 Gi. Local storage is node-local; GitLab will need
-a larger shared storage backend later.
+uses 2 Gi and Alertmanager 1 Gi. Local storage is node-local; GitLab's Gitaly
+and database volumes use the same class, while GitLab objects live in Garage.
 
 Prometheus is configured to discover ServiceMonitors, PodMonitors and
 PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches all
@@ -114,6 +126,31 @@ Remove the stack with:
 ```
 
 `local-path-provisioner` is kept because GitLab will use it.
+
+## GitLab CE
+
+GitLab CE is installed from the GitLab Helm chart with external PostgreSQL,
+Valkey and Garage S3 storage.
+
+| Service | Endpoint |
+| --- | --- |
+| GitLab | `https://gitlab.lab.home.arpa` |
+| GitLab SSH | `ssh://git@gitlab.lab.home.arpa:10222` |
+| Registry | `https://registry.lab.home.arpa` |
+| Valkey | `valkey.lab.home.arpa:6379` |
+| PostgreSQL | `postgres.lab.home.arpa:5432` |
+| Garage S3 | `https://garage.lab.home.arpa` |
+| Garage admin | `https://garage-admin.lab.home.arpa` |
+
+Root login uses `GITLAB_ROOT_PASSWORD`. GitLab rejects `root` as a password
+(minimum 8 characters), so `env.sample` uses `LabGit2026!`; generate a real one
+with `openssl rand -base64 24`.
+
+See [`docs/gitlab.md`](docs/gitlab.md) for install order, credentials,
+OpenSSL commands, monitoring and resource notes.
+
+`make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
+and Freelens pod metrics.
 
 ### Kubeconfig
 
