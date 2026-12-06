@@ -1,1 +1,0 @@
-talos needs access to gilab registry

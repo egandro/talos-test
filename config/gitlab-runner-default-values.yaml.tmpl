@@ -43,6 +43,7 @@ runners:
         namespace = "${RUNNER_NAMESPACE}"
         image = "alpine:3.20"
         privileged = false
+        image_pull_secrets = ["gitlab-registry"]
         cpu_request = "100m"
         memory_request = "128Mi"
         memory_limit = "512Mi"

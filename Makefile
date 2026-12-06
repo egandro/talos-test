@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring talosctl
+.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth talosctl
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -18,6 +18,7 @@ all:
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
 	$(MAKE) gitlab-runner-monitoring
+	$(MAKE) gitlab-registry-auth
 
 stack: all
 
@@ -97,3 +98,6 @@ gitlab-runner:
 
 gitlab-runner-monitoring:
 	./scripts/install-gitlab-runner-monitoring.sh
+
+gitlab-registry-auth:
+	./scripts/install-gitlab-registry-auth.sh
