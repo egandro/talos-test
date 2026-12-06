@@ -1,0 +1,15 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: step-ca-acme
+spec:
+  acme:
+    server: ${STEPCA_ACME_DIRECTORY}
+    skipTLSVerify: true
+    email: admin@${LAB_DOMAIN}
+    privateKeySecretRef:
+      name: step-ca-acme-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: nginx

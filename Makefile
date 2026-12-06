@@ -1,4 +1,4 @@
-.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster talosctl
+.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx talosctl
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -25,3 +25,9 @@ info-vms:
 
 cluster:
 	./scripts/create-talos-cluster.sh
+
+cert-manager:
+	./scripts/install-cert-manager.sh
+
+nginx:
+	./scripts/install-nginx.sh

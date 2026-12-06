@@ -5,7 +5,7 @@ set -Eeuo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/.." && pwd)"
 
-for env_file in "$root_dir/env.sample" "$root_dir/.env"; do
+for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
   if [[ -f "$env_file" ]]; then
     set -a
     # shellcheck disable=SC1090

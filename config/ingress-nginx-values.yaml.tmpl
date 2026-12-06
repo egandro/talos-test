@@ -1,0 +1,7 @@
+controller:
+  ingressClassResource:
+    name: nginx
+  service:
+    type: LoadBalancer
+    annotations:
+      metallb.universe.tf/loadBalancerIPs: "${NGINX_IP}"
