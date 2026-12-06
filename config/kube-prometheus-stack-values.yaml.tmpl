@@ -40,10 +40,10 @@ grafana:
 
   resources:
     requests:
-      cpu: 100m
+      cpu: 200m
       memory: 256Mi
     limits:
-      memory: 512Mi
+      memory: 1Gi
 
 prometheus:
   ingress:
@@ -62,15 +62,15 @@ prometheus:
           - ${PROMETHEUS_HOST}
 
   prometheusSpec:
-    retention: 7d
-    retentionSize: 8GiB
+    retention: 3d
+    retentionSize: 5GiB
 
     resources:
       requests:
-        cpu: 250m
-        memory: 512Mi
+        cpu: 100m
+        memory: 256Mi
       limits:
-        memory: 2Gi
+        memory: 1Gi
 
     storageSpec:
       # Talos/containerd currently mis-mounts hostPath subPaths (the

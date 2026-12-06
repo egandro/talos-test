@@ -164,6 +164,23 @@ kubectl -n gitlab exec deploy/gitlab-toolbox -c toolbox -- \
 Gitaly, GitLab Shell, Sidekiq and the GitLab exporter. PostgreSQL, Valkey and
 Garage also expose ServiceMonitors. Prometheus discovers them automatically.
 
+The Prometheus jobs are `gitlab-webservice-default`, `gitlab-gitaly`,
+`gitlab-gitlab-shell`, `gitlab-registry`, `gitlab-gitlab-exporter`,
+`gitlab/gitlab-sidekiq`, `postgresql-metrics`, `valkey-metrics` and
+`garage-metrics`.
+
+`make gitlab` also creates the `gitlab/gitlab-dashboard` ConfigMap from
+`config/grafana-dashboards/gitlab.json`. Grafana shows it as **GitLab**, with
+panels for Rails, webservice latency, HTTP status, Sidekiq, Gitaly, registry,
+PostgreSQL, Valkey and GitLab pod resources.
+
+GitLab Runner is not installed by this chart (`gitlab-runner.install: false`).
+A Runner dashboard only has data after the Runner is installed with metrics and
+a ServiceMonitor or PodMonitor on port `9252`.
+
+See [`grafana.md`](grafana.md) for the provisioned dashboard, community
+alternatives and Runner dashboard setup.
+
 ## Resource notes
 
 The lab workers have 4 GB each. GitLab plus the monitoring stack is tight:

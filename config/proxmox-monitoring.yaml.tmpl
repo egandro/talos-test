@@ -1,0 +1,132 @@
+# Proxmox monitoring: prometheus-pve-exporter for the Proxmox VE lab cluster.
+#
+# The exporter is scraped by the kube-prometheus-stack Prometheus through a
+# ScrapeConfig. The PVE API token is stored in the
+# monitoring/proxmox-monitoring Secret, created by
+# scripts/install-proxmox-monitoring.sh.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxmox-monitoring
+  namespace: ${PROXMOX_MONITORING_NAMESPACE}
+  labels:
+    app.kubernetes.io/name: proxmox-monitoring
+    app.kubernetes.io/part-of: kube-prometheus-stack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: proxmox-monitoring
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-monitoring
+        app.kubernetes.io/part-of: kube-prometheus-stack
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: proxmox-monitoring
+          image: ${PROXMOX_MONITORING_EXPORTER_IMAGE}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/proxmox-monitoring.yml
+          ports:
+            - name: http
+              containerPort: 9221
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          secret:
+            secretName: proxmox-monitoring
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxmox-monitoring
+  namespace: ${PROXMOX_MONITORING_NAMESPACE}
+  labels:
+    app.kubernetes.io/name: proxmox-monitoring
+    app.kubernetes.io/part-of: kube-prometheus-stack
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: proxmox-monitoring
+  ports:
+    - name: http
+      port: 9221
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: proxmox-monitoring
+  namespace: ${PROXMOX_MONITORING_NAMESPACE}
+  labels:
+    # kube-prometheus-stack's Prometheus selects ScrapeConfigs with this label.
+    release: kube-prometheus-stack
+    app.kubernetes.io/name: proxmox-monitoring
+    app.kubernetes.io/part-of: kube-prometheus-stack
+spec:
+  jobName: proxmox-monitoring
+  scrapeInterval: 30s
+  scrapeTimeout: 25s
+  metricsPath: /pve
+  params:
+    module:
+      - default
+    cluster:
+      - "1"
+    node:
+      - "1"
+  staticConfigs:
+    - targets:
+${PROXMOX_MONITORING_TARGETS_YAML}
+  relabelings:
+    - sourceLabels:
+        - __address__
+      targetLabel: __param_target
+    - sourceLabels:
+        - __param_target
+      targetLabel: instance
+    - targetLabel: __address__
+      replacement: proxmox-monitoring.${PROXMOX_MONITORING_NAMESPACE}.svc:9221

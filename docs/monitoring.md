@@ -121,19 +121,20 @@ cluster:
 then set `kubeEtcd.enabled: true` and point `kubeEtcd.endpoints` at the control
 plane node IPs.
 
-## GitLab later
+## Dashboards
 
-Prometheus already discovers ServiceMonitors, PodMonitors and PrometheusRules in
-all namespaces. Grafana's dashboard sidecar also searches all namespaces. When
-GitLab and GitLab Runner are installed:
+Prometheus discovers ServiceMonitors, PodMonitors, ScrapeConfigs and
+PrometheusRules in all namespaces. Grafana's dashboard sidecar searches all
+namespaces for ConfigMaps labelled `grafana_dashboard: "1"`.
 
-- disable GitLab's bundled Prometheus and point it at this stack, or
-- add ServiceMonitors for GitLab and a PodMonitor for the runners (metrics port
-  `9252`), and
-- load the GitLab dashboards as ConfigMaps labelled
-  `grafana_dashboard: "1"`.
+GitLab's ServiceMonitors and PodMonitors are enabled by `make gitlab`, so no
+change to this monitoring release is needed for GitLab metrics.
 
-No change to the monitoring release is needed for those steps.
+See [`grafana.md`](grafana.md) for:
+
+- importing dashboards from grafana.com and provisioning them as ConfigMaps,
+- GitLab and GitLab Runner dashboard recommendations,
+- the Proxmox VE exporter and dashboard installed by `make proxmox-monitoring`.
 
 ## Uninstall
 

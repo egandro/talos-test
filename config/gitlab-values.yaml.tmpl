@@ -178,7 +178,7 @@ gitlab:
   sidekiq:
     minReplicas: 1
     maxReplicas: 1
-    concurrency: 10
+    concurrency: 5
     strategy:
       type: RollingUpdate
       rollingUpdate:
@@ -261,9 +261,9 @@ gitlab:
     resources:
       requests:
         cpu: 250m
-        memory: 512Mi
-      limits:
         memory: 1Gi
+      limits:
+        memory: 2Gi
 
 registry:
   hpa:

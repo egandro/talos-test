@@ -1,3 +1,5 @@
 .env
 *.iso
 cluster/
+__pycache__/
+*.pyc

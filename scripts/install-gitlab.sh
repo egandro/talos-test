@@ -31,6 +31,7 @@ KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
 RENDERED_DIR="$CLUSTER_DIR/rendered"
 VALUES_FILE="$RENDERED_DIR/gitlab-values.yaml"
 ROOT_CERT="$RENDERED_DIR/step-ca-roots.pem"
+GITLAB_DASHBOARD_FILE="$root_dir/config/grafana-dashboards/gitlab.json"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -126,6 +127,15 @@ check_dns
 log "creating namespace and secrets"
 kubectl create namespace "$GITLAB_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
+if [[ -f "$GITLAB_DASHBOARD_FILE" ]]; then
+  log "creating Grafana dashboard ConfigMap"
+  kubectl -n "$GITLAB_NAMESPACE" create configmap gitlab-dashboard \
+    --from-file=gitlab.json="$GITLAB_DASHBOARD_FILE" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n "$GITLAB_NAMESPACE" label configmap gitlab-dashboard \
+    grafana_dashboard=1 --overwrite >/dev/null
+fi
+
 release_existed=0
 if helm status gitlab -n "$GITLAB_NAMESPACE" >/dev/null 2>&1; then
   release_existed=1
@@ -196,7 +206,7 @@ kubectl -n "$GITLAB_NAMESPACE" create secret generic gitlab-registry-storage \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 mkdir -p "$RENDERED_DIR"
-envsubst '${LAB_DOMAIN} ${GITLAB_HOST} ${REGISTRY_HOST} ${GITLAB_SSH_PORT} ${NGINX_IP} ${GITLAB_DEPS_NAMESPACE} ${GARAGE_NAMESPACE}' \
+envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \${NGINX_IP} \${GITLAB_DEPS_NAMESPACE} \${GARAGE_NAMESPACE}" \
   < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
 
 log "installing GitLab CE $GITLAB_CHART_VERSION"

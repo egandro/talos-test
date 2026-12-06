@@ -160,6 +160,23 @@ talosctl gen config "$CLUSTER_NAME" "https://${VIP}:6443" \
   --config-patch-control-plane "@$CLUSTER_DIR/vip-patch.yaml" \
   --output "$CLUSTER_DIR" --force
 
+# Make every node trust the lab step-ca from first boot.
+STEPCA_URL="${STEPCA_URL:-https://10.50.0.16:9000}"
+STEPCA_ROOTS="$CLUSTER_DIR/step-ca-roots.pem"
+if curl -sk --max-time 10 "${STEPCA_URL}/roots.pem" -o "$STEPCA_ROOTS" &&
+  [[ -s "$STEPCA_ROOTS" ]]; then
+  log "adding step-ca root CA to Talos trusted roots"
+  for base in controlplane worker; do
+    {
+      printf '\n---\n'
+      printf 'apiVersion: v1alpha1\nkind: TrustedRootsConfig\nname: step-ca\ncertificates: |-\n'
+      sed 's/^/    /' "$STEPCA_ROOTS"
+    } >> "$CLUSTER_DIR/$base.yaml"
+  done
+else
+  log "warning: could not fetch ${STEPCA_URL}/roots.pem; nodes will not trust step-ca"
+fi
+
 # --- Apply machine configs ----------------------------------------------------
 
 write_node_config() {

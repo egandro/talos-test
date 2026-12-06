@@ -1,0 +1,12 @@
+{
+  "description": "Add job=\"proxmox-monitoring\" to every pve_* PromQL selector. Without this filter, samples from an older scrape job can create duplicate match groups and make the guest panels show No data.",
+  "source": "https://grafana.com/grafana/dashboards/10347-proxmox-via-prometheus/",
+  "operations": [
+    {
+      "type": "promql-add-label",
+      "metric_prefix": "pve_",
+      "label": "job",
+      "value": "proxmox-monitoring"
+    }
+  ]
+}

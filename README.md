@@ -16,6 +16,7 @@ make info-vms  # show each VM and its vmbr1 IP
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make nginx         # install ingress-nginx + a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
+make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
 make metrics-server # install metrics-server for kubectl top / HPA
 make postgresql    # external PostgreSQL for GitLab
 make valkey        # external Valkey for GitLab
@@ -108,10 +109,20 @@ cluster has none. Prometheus keeps 7 days / 8 GiB in a 10 Gi volume, Grafana
 uses 2 Gi and Alertmanager 1 Gi. Local storage is node-local; GitLab's Gitaly
 and database volumes use the same class, while GitLab objects live in Garage.
 
-Prometheus is configured to discover ServiceMonitors, PodMonitors and
-PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches all
-namespaces, so GitLab and GitLab Runner dashboards can be added later without
-changing the monitoring release.
+Prometheus is configured to discover ServiceMonitors, PodMonitors, ScrapeConfigs
+and PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches
+all namespaces, so GitLab and GitLab Runner dashboards can be added later
+without changing the monitoring release.
+
+See [`docs/grafana.md`](docs/grafana.md) for importing and provisioning
+dashboards, the GitLab and GitLab Runner dashboard recommendations, and the
+Proxmox cluster dashboard.
+
+`make proxmox-monitoring` installs `prometheus-pve-exporter` as the
+`proxmox-monitoring` workload, creates the read-only
+`prometheus@pve!proxmox-monitoring` API token, and downloads and provisions the
+**Proxmox via Prometheus** dashboard. It targets the PVE `vmbr1` addresses
+`10.50.0.11–13`.
 
 Talos runs the control plane components on localhost, so the
 `kubeControllerManager`, `kubeScheduler`, `kubeProxy` and `kubeEtcd` scrape
@@ -148,6 +159,9 @@ with `openssl rand -base64 24`.
 
 See [`docs/gitlab.md`](docs/gitlab.md) for install order, credentials,
 OpenSSL commands, monitoring and resource notes.
+
+`make gitlab` also creates the **GitLab** Grafana dashboard ConfigMap from
+`config/grafana-dashboards/gitlab.json`.
 
 `make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
 and Freelens pod metrics.

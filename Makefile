@@ -1,4 +1,25 @@
-.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager nginx monitoring metrics-server postgresql valkey garage garage-token gitlab talosctl
+.DEFAULT_GOAL := all
+
+.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring talosctl
+
+# Full lab stack, in dependency order.
+# MetalLB is installed by the cluster target.
+all:
+	$(MAKE) cluster
+	$(MAKE) cert-manager
+	$(MAKE) ingress
+	$(MAKE) monitoring
+	$(MAKE) proxmox-monitoring
+	$(MAKE) metrics-server
+	$(MAKE) postgresql
+	$(MAKE) valkey
+	$(MAKE) garage
+	$(MAKE) gitlab
+	$(MAKE) gitlab-monitoring
+	$(MAKE) gitlab-runner
+	$(MAKE) gitlab-runner-monitoring
+
+stack: all
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -29,11 +50,25 @@ cluster:
 cert-manager:
 	./scripts/install-cert-manager.sh
 
-nginx:
-	./scripts/install-nginx.sh
+ingress:
+	./scripts/install-ingress.sh
+
+nginx-demo:
+	./scripts/install-nginx-demo.sh
+
+nginx: ingress nginx-demo
 
 monitoring:
 	./scripts/install-monitoring.sh
+
+proxmox-monitoring:
+	./scripts/install-proxmox-monitoring.sh
+
+# Download a dashboard JSON: make download-dashboard ID=10347 OUT=/tmp/proxmox-monitoring.json
+download-dashboard:
+	./scripts/download-grafana-dashboard.sh "$(ID)" "$(OUT)" \
+		$(if $(REVISION),--revision "$(REVISION)") \
+		$(if $(DATASOURCE_UID),--datasource-uid "$(DATASOURCE_UID)")
 
 metrics-server:
 	./scripts/install-metrics-server.sh
@@ -53,3 +88,12 @@ garage-token:
 
 gitlab:
 	./scripts/install-gitlab.sh
+
+gitlab-monitoring:
+	./scripts/install-gitlab-monitoring.sh
+
+gitlab-runner:
+	./scripts/install-gitlab-runner.sh
+
+gitlab-runner-monitoring:
+	./scripts/install-gitlab-runner-monitoring.sh

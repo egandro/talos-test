@@ -1,0 +1,53 @@
+# GitLab Runner - default flavor.
+gitlabUrl: "https://${GITLAB_HOST}/"
+
+concurrent: ${RUNNER_CONCURRENCY}
+
+certsSecretName: ${RUNNER_CA_SECRET}
+
+rbac:
+  create: true
+  clusterWideAccess: false
+
+serviceAccount:
+  create: true
+
+metrics:
+  enabled: true
+  port: 9252
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+
+# Required by the chart when using ServiceMonitor.
+service:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+runners:
+  name: "default"
+  secret: ${RUNNER_TOKEN_SECRET}
+  jobNamespace: ${RUNNER_NAMESPACE}
+  config: |
+    [[runners]]
+      name = "default"
+      tls-ca-file = "/home/gitlab-runner/.gitlab-runner/certs/ca.crt"
+      executor = "kubernetes"
+      [runners.kubernetes]
+        namespace = "${RUNNER_NAMESPACE}"
+        image = "alpine:3.20"
+        privileged = false
+        cpu_request = "100m"
+        memory_request = "128Mi"
+        memory_limit = "512Mi"
+        environment = ["GIT_SSL_CAINFO=/etc/gitlab-runner/certs/ca.crt"]
+        [[runners.kubernetes.volumes.secret]]
+          name = "${RUNNER_CA_SECRET}"
+          mount_path = "/etc/gitlab-runner/certs"
+          read_only = true
