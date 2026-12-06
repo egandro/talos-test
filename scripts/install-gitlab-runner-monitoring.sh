@@ -6,6 +6,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/.." && pwd)"
 
 RUNNER_NAMESPACE="${GITLAB_RUNNER_NAMESPACE:-gitlab-runner}"
+RUNNER_RELEASE="${GITLAB_RUNNER_RELEASE:-gitlab-runner-default}"
 GITLAB_RUNNER_DASHBOARD_ID="${GITLAB_RUNNER_DASHBOARD_ID:-21662}"
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
