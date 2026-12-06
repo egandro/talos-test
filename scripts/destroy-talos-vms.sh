@@ -23,7 +23,7 @@ pve_ssh() {
     -p "$PVE_SSH_PORT" "${PVE_ROOT_USER}@${PVE_HOST}" "$@"
 }
 
-mapfile -t vms < <(pve_ssh qm list | awk '$2 ~ /^(talos|control|node)[0-9]+$/ {print $1" "$2}')
+mapfile -t vms < <(pve_ssh qm list | awk '$2 ~ /^talos(-(control|node))?[0-9]+$/ {print $1" "$2}')
 
 for entry in "${vms[@]}"; do
   read -r id name <<<"$entry"

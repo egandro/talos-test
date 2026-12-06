@@ -85,12 +85,12 @@ create_vm() {
 
 next_id=$VM_ID_BASE
 for ((i = 0; i < CONTROL_COUNT; i++)); do
-  create_vm "control$i" "$next_id" "$CONTROL_CORES" "$CONTROL_MEMORY" "$CONTROL_DISK"
+  create_vm "talos-control$i" "$next_id" "$CONTROL_CORES" "$CONTROL_MEMORY" "$CONTROL_DISK"
   next_id=$((next_id + 1))
 done
 
 for ((i = 0; i < NODE_COUNT; i++)); do
-  create_vm "node$i" "$next_id" "$NODE_CORES" "$NODE_MEMORY" "$NODE_DISK"
+  create_vm "talos-node$i" "$next_id" "$NODE_CORES" "$NODE_MEMORY" "$NODE_DISK"
   next_id=$((next_id + 1))
 done
 
