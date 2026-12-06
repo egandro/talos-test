@@ -32,6 +32,7 @@ VM_ID_BASE="${TALOS_VM_ID_BASE:-200}"
 BRIDGE_NAT="${TALOS_VM_BRIDGE_NAT:-vmbr0}"
 BRIDGE_LAB="${TALOS_VM_BRIDGE_LAB:-vmbr1}"
 VM_START="${TALOS_VM_START:-true}"
+VM_START_AT_BOOT="${TALOS_VM_START_AT_BOOT:-false}"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -42,6 +43,12 @@ is_true() {
     *) return 1 ;;
   esac
 }
+
+if is_true "$VM_START_AT_BOOT"; then
+  VM_ONBOOT=1
+else
+  VM_ONBOOT=0
+fi
 
 pve_ssh() {
   ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
@@ -70,12 +77,13 @@ create_vm() {
 
   existing="$(pve_ssh qm list | awk -v n="$name" '$2 == n {print $1; exit}')"
   if [[ -n "$existing" ]]; then
-    log "$name already exists (VM $existing)"
+    log "$name already exists (VM $existing); setting onboot=$VM_ONBOOT"
+    pve_ssh qm set "$existing" --onboot "$VM_ONBOOT"
     return 0
   fi
 
   log "creating $name (VM $id)"
-  pve_ssh "qm create $id --name $name --cpu host --cores $cores --memory $memory --balloon 0 --scsihw virtio-scsi-pci --scsi0 $VM_STORAGE:$disk --net0 virtio,bridge=$BRIDGE_NAT --net1 virtio,bridge=$BRIDGE_LAB --ide2 $iso_volid,media=cdrom --boot 'order=scsi0;ide2' --ostype l26 --agent enabled=1 --serial0 socket"
+  pve_ssh "qm create $id --name $name --cpu host --cores $cores --memory $memory --balloon 0 --onboot $VM_ONBOOT --scsihw virtio-scsi-pci --scsi0 $VM_STORAGE:$disk --net0 virtio,bridge=$BRIDGE_NAT --net1 virtio,bridge=$BRIDGE_LAB --ide2 $iso_volid,media=cdrom --boot 'order=scsi0;ide2' --ostype l26 --agent enabled=1 --serial0 socket"
 
   if is_true "$VM_START"; then
     log "starting $name"
