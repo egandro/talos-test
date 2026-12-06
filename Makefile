@@ -1,4 +1,4 @@
-.PHONY: iso iso-url vms destroy-vms info-vms talosctl
+.PHONY: iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster talosctl
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -12,5 +12,16 @@ vms:
 destroy-vms:
 	./scripts/destroy-talos-vms.sh
 
+destroy-cluster:
+	./scripts/destroy-talos-vms.sh
+	rm -rf cluster
+
+rebuild:
+	$(MAKE) destroy-cluster
+	$(MAKE) cluster
+
 info-vms:
 	./scripts/info-talos-vms.sh
+
+cluster:
+	./scripts/create-talos-cluster.sh

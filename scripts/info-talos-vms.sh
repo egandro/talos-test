@@ -19,12 +19,17 @@ PVE_ROOT_USER="${PVE_ROOT_USER:-root}"
 PVE_SSH_PORT="${PVE_SSH_PORT:-22}"
 BRIDGE_LAB="${TALOS_VM_BRIDGE_LAB:-vmbr1}"
 
+raw=false
+[[ "${1:-}" == "--raw" ]] && raw=true
+
 pve_ssh() {
   ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
     -p "$PVE_SSH_PORT" "${PVE_ROOT_USER}@${PVE_HOST}" "$@"
 }
 
-printf '%-8s %s\n' "VM" "$BRIDGE_LAB IP"
+if ! $raw; then
+  printf '%-16s %s\n' "VM" "$BRIDGE_LAB IP"
+fi
 
 while read -r id name; do
   [[ -n "${id:-}" ]] || continue
@@ -60,5 +65,9 @@ while read -r id name; do
     )"
   fi
 
-  printf '%-8s %s\n' "$name" "${ip:--}"
+  if $raw; then
+    printf '%s %s\n' "$name" "${ip:--}"
+  else
+    printf '%-16s %s\n' "$name" "${ip:--}"
+  fi
 done < <(pve_ssh qm list | awk '$2 ~ /^talos(-(control|node))?[0-9]+$/ {print $1, $2}')
