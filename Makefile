@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth talosctl
+.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -44,6 +44,9 @@ rebuild:
 
 info-vms:
 	./scripts/info-talos-vms.sh
+
+eject-isos:
+	./scripts/eject-talos-isos.sh
 
 cluster:
 	./scripts/create-talos-cluster.sh
@@ -101,3 +104,42 @@ gitlab-runner-monitoring:
 
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
+
+# --- Node groups: opt-in extra nodes (never part of "all") -------------------
+# Groups are defined by TALOS_<GROUP>_* in env.sample / .env.
+#   make nodegroup-create GROUP=fastlane [COUNT=3]
+#   make nodegroup-drop   GROUP=fastlane [NODES="talos-fast2"] [FORCE=1] [YES=1]
+#   make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=fastlane
+# fastlane-* and airgap-* below are shortcuts for the two defined groups.
+
+nodegroup-create:
+	./scripts/nodegroup.sh $(GROUP) create $(COUNT)
+
+nodegroup-drop:
+	./scripts/nodegroup.sh $(GROUP) drop $(NODES) $(if $(FORCE),--force) $(if $(YES),--yes)
+
+nodegroup-status:
+	./scripts/nodegroup.sh $(GROUP) status
+
+nodegroup-taint:
+	./scripts/nodegroup.sh $(GROUP) taint
+
+nodegroup-prune:
+	./scripts/nodegroup.sh $(GROUP) prune
+
+NODEGROUPS := fastlane airgap
+define NODEGROUP_SHORTCUTS
+.PHONY: $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune
+$(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
+	@$$(MAKE) --no-print-directory nodegroup-$$(subst $(1)-,,$$@) GROUP=$(1)
+endef
+$(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
+
+# Runners for the node groups (airgap also gets NetworkPolicies).
+gitlab-runner-fastlane:
+	./scripts/install-gitlab-runner.sh fastlane
+
+# Airgap runner: jobs tagged "airgap" run in their own namespace, where a
+# NetworkPolicy limits job pods to the lab's GitLab and registry.
+gitlab-runner-airgap:
+	./scripts/install-gitlab-runner.sh airgap

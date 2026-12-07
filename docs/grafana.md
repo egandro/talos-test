@@ -319,7 +319,7 @@ Proxmox VE has no built-in Prometheus endpoint for these metrics. The
 recommended setup is:
 
 ```text
-pve1/pve2/pve3 API (10.50.0.11-13:8006)
+pve1/pve2/pve3 API (172.16.173.11-13:8006)
         |
         v
 proxmox-monitoring (monitoring namespace)
@@ -380,13 +380,13 @@ update `PROXMOX_MONITORING_TOKEN_VALUE` in `.env` and rerun
 The exporter targets the `vmbr1` addresses, not the lab hostnames:
 
 ```text
-10.50.0.11  pve1
-10.50.0.12  pve2
-10.50.0.13  pve3
+172.16.173.11  pve1
+172.16.173.12  pve2
+172.16.173.13  pve3
 ```
 
 Inside Kubernetes, `pve1.lab.home.arpa` resolves to the Docker-internal
-`172.18.0.x` address, not to `10.50.0.11`. The PVE certificate is the lab
+`172.18.0.x` address, not to `172.16.173.11`. The PVE certificate is the lab
 wildcard `*.lab.home.arpa`, so HTTPS verification against an IP address would
 also fail. The default is therefore `PROXMOX_MONITORING_VERIFY_SSL=false` for this
 lab.
@@ -394,7 +394,7 @@ lab.
 The targets can be changed in `.env`:
 
 ```bash
-PROXMOX_MONITORING_TARGETS="10.50.0.11 10.50.0.12 10.50.0.13"
+PROXMOX_MONITORING_TARGETS="172.16.173.11 172.16.173.12 172.16.173.13"
 ```
 
 ### Verify
@@ -409,7 +409,7 @@ kubectl -n monitoring port-forward service/proxmox-monitoring 9221:9221
 In another shell:
 
 ```bash
-curl -s 'http://127.0.0.1:9221/pve?target=10.50.0.11&cluster=1&node=1' |
+curl -s 'http://127.0.0.1:9221/pve?target=172.16.173.11&cluster=1&node=1' |
   grep '^pve_up'
 ```
 
@@ -422,7 +422,7 @@ pve_up
 ```
 
 In Grafana, open **Dashboards → Proxmox via Prometheus** and select an
-`instance` (`10.50.0.11`, `10.50.0.12` or `10.50.0.13`).
+`instance` (`172.16.173.11`, `172.16.173.12` or `172.16.173.13`).
 
 ### Caveats
 

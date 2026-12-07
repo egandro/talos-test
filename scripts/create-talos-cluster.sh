@@ -18,16 +18,17 @@ FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
 TALOS_VERSION="${TALOS_VERSION:-v1.14.7}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
 CLUSTER_NAME="${TALOS_CLUSTER_NAME:-talos-test}"
-VIP="${TALOS_VIP:-10.50.0.30}"
+VIP="${TALOS_VIP:-172.16.173.30}"
 VIP_HOSTNAME="${TALOS_VIP_HOSTNAME:-talos-api.lab.home.arpa}"
 VIP_INTERFACE="${TALOS_VIP_INTERFACE:-ens19}"
 INSTALL_DISK="${TALOS_INSTALL_DISK:-/dev/sda}"
 K8S_VERSION="${TALOS_K8S_VERSION:-1.37.1}"
 METALLB_VERSION="${TALOS_METALLB_VERSION:-v0.16.2}"
-METALLB_POOL="${TALOS_METALLB_POOL:-10.50.0.222-10.50.0.224}"
+METALLB_POOL="${TALOS_METALLB_POOL:-172.16.173.222-172.16.173.224}"
 METALLB_INTERFACE="${TALOS_METALLB_INTERFACE:-ens19}"
 CONTROL_COUNT="${TALOS_CONTROL_COUNT:-2}"
 NODE_COUNT="${TALOS_NODE_COUNT:-3}"
+NETWORK_POLICIES="${TALOS_NETWORK_POLICIES:-true}"
 
 CLUSTER_DIR="$root_dir/cluster"
 TALOSCONFIG="$CLUSTER_DIR/talosconfig"
@@ -54,6 +55,7 @@ if [[ -f "$KUBECONFIG_FILE" ]] &&
   ready_nodes="$(KUBECONFIG="$KUBECONFIG_FILE" kubectl get nodes --no-headers | awk '$2 == "Ready"' | wc -l)"
   if ((total_nodes >= expected_nodes && ready_nodes >= expected_nodes)); then
     log "cluster is already healthy; use 'make rebuild' to recreate it"
+    "$script_dir/eject-talos-isos.sh"
     exit 0
   fi
 fi
@@ -150,6 +152,18 @@ machine:
           ip: ${VIP}
 EOF
 
+# Flannel does not enforce NetworkPolicy by default. Talos 1.14 can deploy
+# kube-network-policies next to it; the airgap runner relies on this.
+policy_args=()
+if is_true "$NETWORK_POLICIES"; then
+  cat > "$CLUSTER_DIR/flannel-patch.yaml" <<EOF
+apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+kubeNetworkPoliciesEnabled: true
+EOF
+  policy_args=(--config-patch-control-plane "@$CLUSTER_DIR/flannel-patch.yaml")
+fi
+
 log "generating machine configs"
 talosctl gen config "$CLUSTER_NAME" "https://${VIP}:6443" \
   --with-secrets "$CLUSTER_DIR/secrets.yaml" \
@@ -158,10 +172,11 @@ talosctl gen config "$CLUSTER_NAME" "https://${VIP}:6443" \
   --kubernetes-version "$K8S_VERSION" \
   --additional-sans "$VIP_HOSTNAME" \
   --config-patch-control-plane "@$CLUSTER_DIR/vip-patch.yaml" \
+  "${policy_args[@]}" \
   --output "$CLUSTER_DIR" --force
 
 # Make every node trust the lab step-ca from first boot.
-STEPCA_URL="${STEPCA_URL:-https://10.50.0.16:9000}"
+STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
 STEPCA_ROOTS="$CLUSTER_DIR/step-ca-roots.pem"
 if curl -sk --max-time 10 "${STEPCA_URL}/roots.pem" -o "$STEPCA_ROOTS" &&
   [[ -s "$STEPCA_ROOTS" ]]; then
@@ -222,6 +237,10 @@ log "waiting for installed Talos nodes"
 for name in "${all_names[@]}"; do
   wait_talos_api "$name" || die "timed out waiting for $name"
 done
+
+# Talos is installed to disk now, so the ISO is no longer needed.
+log "ejecting Talos ISOs"
+"$script_dir/eject-talos-isos.sh"
 
 # --- Bootstrap ----------------------------------------------------------------
 

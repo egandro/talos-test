@@ -70,4 +70,4 @@ while read -r id name; do
   else
     printf '%-16s %s\n' "$name" "${ip:--}"
   fi
-done < <(pve_ssh qm list | awk '$2 ~ /^talos(-(control|node))?[0-9]+$/ {print $1, $2}')
+done < <(pve_ssh qm list | awk '$2 ~ /^talos(-[a-z]+)?[0-9]+$/ {print $1, $2}')

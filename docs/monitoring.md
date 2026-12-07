@@ -6,7 +6,7 @@ namespace. `local-path-provisioner` is installed as the default StorageClass if
 the cluster has none.
 
 All UIs use the existing ingress-nginx LoadBalancer on `vmbr1`:
-`10.50.0.222`.
+`172.16.173.222`.
 
 ## Endpoints and default credentials
 
@@ -20,7 +20,7 @@ Grafana's default password is **`changeme`** (`GRAFANA_ADMIN_PASSWORD` in
 `env.sample` and the script default). The current value is in `.env`.
 
 Prometheus and Alertmanager have no login: anyone who can reach
-`10.50.0.222` can open them. They are only exposed on the internal lab network.
+`172.16.173.222` can open them. They are only exposed on the internal lab network.
 Add ingress basic-auth later if the lab network is not trusted.
 
 To change the Grafana password, update `GRAFANA_ADMIN_PASSWORD` in `.env` and
@@ -36,9 +36,9 @@ them for the ACME HTTP-01 challenge. All three point at the ingress address.
 `../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts`:
 
 ```text
-10.50.0.222 grafana.lab.home.arpa
-10.50.0.222 prometheus.lab.home.arpa
-10.50.0.222 alertmanager.lab.home.arpa
+172.16.173.222 grafana.lab.home.arpa
+172.16.173.222 prometheus.lab.home.arpa
+172.16.173.222 alertmanager.lab.home.arpa
 ```
 
 The certificates are issued by the `step-ca-acme` ClusterIssuer

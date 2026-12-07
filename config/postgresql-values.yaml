@@ -16,7 +16,7 @@ primary:
     type: LoadBalancer
     annotations:
       metallb.io/allow-shared-ip: nginx
-      metallb.io/loadBalancerIPs: 10.50.0.222
+      metallb.io/loadBalancerIPs: 172.16.173.222
   persistence:
     enabled: true
     storageClass: local-path

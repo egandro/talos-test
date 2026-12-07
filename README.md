@@ -13,6 +13,7 @@ make iso       # download the Talos ISO into the shared storage
 make vms       # create talos-control0/1 and talos-node0/1/2
 make cluster   # install Talos, bootstrap Kubernetes, configure MetalLB
 make info-vms  # show each VM and its vmbr1 IP
+make eject-isos # detach the Talos ISO from all VMs (also done by make cluster)
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make nginx         # install ingress-nginx + a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
@@ -28,18 +29,19 @@ make gitlab        # install GitLab CE and its container registry
 `make destroy-vms` removes all `talos-*` VMs unconditionally.
 `make destroy-cluster` also removes `cluster/` (Talos secrets and kubeconfig).
 `make rebuild` runs `destroy-cluster` followed by `cluster`.
-`make cluster` exits early if the cluster is already healthy.
+`make cluster` ejects the Talos ISOs once the nodes are installed to disk.
+`make cluster` exits early if the cluster is already healthy (after ejecting any leftover ISOs).
 
 ## Network
 
-`vmbr1` is `10.50.0.0/24`. The lab address map is in
+`vmbr1` is `172.16.173.0/24`. The lab address map is in
 `../proxmox-docker-testing/doc/network.md`.
 
 Cluster-specific addresses:
 
-- API VIP: `10.50.0.30`
-- MetalLB pool: `10.50.0.222–224`
-- Talos node addresses: DHCP `10.50.0.100–199`
+- API VIP: `172.16.173.30`
+- MetalLB pool: `172.16.173.222–224`
+- Talos node addresses: DHCP `172.16.173.100–199`
 
 The API VIP and MetalLB IPs float on `vmbr1` (`ens19`). Talos's built-in
 Flannel CNI is used automatically; no extra CNI install is needed.
@@ -52,24 +54,24 @@ The lab dnsmasq serves static records from
 `extra.hosts`:
 
 ```text
-10.50.0.30  talos-api.lab.home.arpa
-10.50.0.222 nginx.lab.home.arpa
-10.50.0.222 grafana.lab.home.arpa
-10.50.0.222 prometheus.lab.home.arpa
-10.50.0.222 alertmanager.lab.home.arpa
-10.50.0.222 gitlab.lab.home.arpa
-10.50.0.222 registry.lab.home.arpa
-10.50.0.222 valkey.lab.home.arpa
-10.50.0.222 postgres.lab.home.arpa
-10.50.0.222 garage.lab.home.arpa
-10.50.0.222 garage-admin.lab.home.arpa
-10.50.0.16  ca.lab.home.arpa
+172.16.173.30  talos-api.lab.home.arpa
+172.16.173.222 nginx.lab.home.arpa
+172.16.173.222 grafana.lab.home.arpa
+172.16.173.222 prometheus.lab.home.arpa
+172.16.173.222 alertmanager.lab.home.arpa
+172.16.173.222 gitlab.lab.home.arpa
+172.16.173.222 registry.lab.home.arpa
+172.16.173.222 valkey.lab.home.arpa
+172.16.173.222 postgres.lab.home.arpa
+172.16.173.222 garage.lab.home.arpa
+172.16.173.222 garage-admin.lab.home.arpa
+172.16.173.16  ca.lab.home.arpa
 ```
 
 For workstation access, add the same lines to `/etc/hosts` (or point the
-workstation at the lab DNS `10.50.0.10`).
+workstation at the lab DNS `172.16.173.10`).
 
-Use `https://10.50.0.30:6443` or `https://talos-api.lab.home.arpa:6443`.
+Use `https://172.16.173.30:6443` or `https://talos-api.lab.home.arpa:6443`.
 Use the individual node IPs with `talosctl`, not the VIP.
 
 ## TLS
@@ -80,7 +82,7 @@ ClusterIssuer. It also adds the `acme` provisioner to step-ca if it is missing
 to the lab dnsmasq.
 
 `make nginx` installs ingress-nginx with its LoadBalancer pinned to
-`10.50.0.222` and deploys a demo nginx at `https://nginx.lab.home.arpa` with a
+`172.16.173.222` and deploys a demo nginx at `https://nginx.lab.home.arpa` with a
 certificate from step-ca (`nginx-demo-tls`).
 
 ## Monitoring
@@ -89,7 +91,7 @@ certificate from step-ca (`nginx-demo-tls`).
 (Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics) into the
 `monitoring` namespace.
 
-All UIs share the ingress-nginx address `10.50.0.222`:
+All UIs share the ingress-nginx address `172.16.173.222`:
 
 | Endpoint | URL | Authentication |
 | --- | --- | --- |
@@ -122,7 +124,7 @@ Proxmox cluster dashboard.
 `proxmox-monitoring` workload, creates the read-only
 `prometheus@pve!proxmox-monitoring` API token, and downloads and provisions the
 **Proxmox via Prometheus** dashboard. It targets the PVE `vmbr1` addresses
-`10.50.0.11–13`.
+`172.16.173.11–13`.
 
 Talos runs the control plane components on localhost, so the
 `kubeControllerManager`, `kubeScheduler`, `kubeProxy` and `kubeEtcd` scrape
@@ -165,6 +167,81 @@ OpenSSL commands, monitoring and resource notes.
 
 `make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
 and Freelens pod metrics.
+
+## Node groups and extra runners
+
+Optional groups of extra worker nodes, managed by `scripts/nodegroup.sh`. They
+are opt-in and **not** created by `make all`. Each group has its own VMs, a
+label and a taint, so only pods that select the label and tolerate the taint run
+there. A group is defined by `TALOS_<GROUP>_*` settings in `env.sample` /
+`.env` (count, sizing, `VM_ID_BASE`, and optional `VM_PREFIX`, `LABELS`,
+`TAINTS`; see the header of the script). Adding a group means adding its
+settings; no script changes.
+
+| Group | Nodes | Label / taint | Runner |
+| --- | --- | --- | --- |
+| `fastlane` | `talos-fast0..` | `runner=true fastlane=true` / `fastlane=true:NoSchedule` | tag `fastlane` |
+| `airgap` | `talos-airgap0..` | `runner=true airgap=true` / `airgap=true:NoSchedule` | tag `airgap`, no internet |
+
+```bash
+make fastlane-create                  # VMs, join, label, taint (COUNT=3 to scale)
+make fastlane-status
+make fastlane-drop NODES=talos-fast2  # cordon, wait for jobs, drain, destroy VM
+make fastlane-drop FORCE=1 YES=1      # all nodes, no waiting, no prompt
+make fastlane-prune                   # clean up after VMs that were deleted by hand
+make fastlane-taint                   # re-apply labels and taint
+make gitlab-runner-fastlane           # the runner for this group
+
+make airgap-create                    # same commands for the airgap group
+make gitlab-runner-airgap
+
+make nodegroup-create GROUP=<group>   # generic form, also nodegroup-drop/-status/...
+```
+
+Jobs opt in with `tags: [fastlane]` or `tags: [airgap]`. These runners do not
+take untagged jobs. Without nodes in the group such jobs stay pending until
+`make <group>-create`. The runners show up in the existing GitLab Runner
+Grafana dashboard's `job` dropdown, so they need no monitoring target of their
+own. `make destroy-vms` also removes the group VMs. After `make rebuild` run
+`make <group>-create` again. Uninstalling a runner
+(`./scripts/install-gitlab-runner.sh <flavor> --uninstall`) also removes its
+entry in GitLab.
+
+### Airgap runner
+
+`make gitlab-runner-airgap` installs a third runner, tagged `airgap`
+(`tags: [airgap]`, no untagged jobs). It is the same runner as the default one,
+but in its own namespace (`gitlab-runner-airgap`), on the `airgap` nodes, with
+NetworkPolicies that cut its job pods off from the internet.
+
+**Why this way (lab decision).** We looked at replacing Flannel with Cilium,
+Calico next to Flannel, and VMs without an internet NIC. For a lab the simplest
+thing that works is Talos' built-in switch: since Talos 1.13 Flannel can ship
+with [kube-network-policies](https://docs.siderolabs.com/kubernetes-guides/cni/flannel),
+enabled by `kubeNetworkPoliciesEnabled: true` in a `KubeFlannelCNIConfig`
+document (`TALOS_NETWORK_POLICIES=true`, applied to the control plane by
+`make cluster`). It enforces plain Kubernetes NetworkPolicy, so there is no
+new CNI and no rebuild-the-world migration. Cilium would only be worth it for
+hostname allowlists or flow logs.
+
+What the policy allows (`config/gitlab-runner-airgap-networkpolicy.yaml.tmpl`):
+
+| Pods | Egress allowed |
+| --- | --- |
+| Job pods | DNS (CoreDNS), GitLab and registry (`NGINX_IP` and ingress-nginx), plus `GITLAB_RUNNER_AIRGAP_ALLOW_CIDRS` |
+| Runner manager | DNS, GitLab and registry, Kubernetes API (`6443` on the lab /24) |
+
+Everything else is denied. This is a lab-grade control: it is IP based (no
+hostname rules) and the kubelet still pulls job images from the node, which
+NetworkPolicy does not cover. A cluster must have flannel's policy support
+enabled (`TALOS_NETWORK_POLICIES=true`, the default for new clusters);
+otherwise NetworkPolicy objects are accepted but silently not enforced. On a
+cluster created earlier, patch the control planes with the `KubeFlannelCNIConfig`
+document above and re-apply the flannel manifest (do not use `talosctl
+upgrade-k8s`: it would also drop the `lab.home.arpa` CoreDNS forward).
+
+Test it from a job: `git clone` of a GitLab project works, `curl https://example.com`
+fails.
 
 ### Kubeconfig
 

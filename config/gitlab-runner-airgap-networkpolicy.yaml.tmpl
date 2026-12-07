@@ -1,0 +1,79 @@
+# Airgap runner: job pods may only talk to DNS and the lab's GitLab/registry
+# (ingress-nginx). Everything else, including the internet, is denied.
+# Requires a CNI that enforces NetworkPolicy (Talos: kube-network-policies).
+#
+# Image pulls are done by the kubelet on the node and are not affected.
+---
+# Job pods: every pod in the namespace except the runner manager.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: airgap-jobs
+  namespace: ${RUNNER_NAMESPACE}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: NotIn
+        values: ["${RUNNER_RELEASE}"]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # GitLab and the registry, via the ingress (LB address or the pods behind it).
+    - to:
+        - ipBlock:
+            cidr: ${NGINX_IP}/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}
+${AIRGAP_EXTRA_EGRESS}
+---
+# Runner manager: DNS, GitLab and the Kubernetes API (to start job pods).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: airgap-runner-manager
+  namespace: ${RUNNER_NAMESPACE}
+spec:
+  podSelector:
+    matchLabels:
+      app: ${RUNNER_RELEASE}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: ${NGINX_IP}/32
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - {protocol: TCP, port: 80}
+        - {protocol: TCP, port: 443}
+    # Kubernetes API: the VIP and the control plane nodes.
+    - to:
+        - ipBlock:
+            cidr: ${LAB_CIDR}
+      ports:
+        - {protocol: TCP, port: 6443}

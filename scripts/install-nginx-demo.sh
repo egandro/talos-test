@@ -14,9 +14,9 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
   fi
 done
 
-NGINX_IP="${NGINX_IP:-10.50.0.222}"
+NGINX_IP="${NGINX_IP:-172.16.173.222}"
 NGINX_HOST="${NGINX_HOST:-nginx.lab.home.arpa}"
-STEPCA_URL="${STEPCA_URL:-https://10.50.0.16:9000}"
+STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"

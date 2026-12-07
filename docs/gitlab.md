@@ -10,7 +10,7 @@ GitLab CE runs from the GitLab Helm chart with external stateful services:
 | Garage (S3) | `garage/garage` 0.10.7 / Garage 2.6.0 | `gitlab-deps` |
 
 All GitLab and registry HTTP(S) traffic goes through the existing
-ingress-nginx at `10.50.0.222`. GitLab Shell shares that same MetalLB address
+ingress-nginx at `172.16.173.222`. GitLab Shell shares that same MetalLB address
 on port `10222`.
 
 ## Install order
@@ -50,17 +50,17 @@ Append to `/etc/hosts` and
 `../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts`:
 
 ```text
-10.50.0.222 valkey.lab.home.arpa
-10.50.0.222 postgres.lab.home.arpa
-10.50.0.222 garage.lab.home.arpa
-10.50.0.222 garage-admin.lab.home.arpa
+172.16.173.222 valkey.lab.home.arpa
+172.16.173.222 postgres.lab.home.arpa
+172.16.173.222 garage.lab.home.arpa
+172.16.173.222 garage-admin.lab.home.arpa
 ```
 
 GitLab and registry are already present:
 
 ```text
-10.50.0.222 gitlab.lab.home.arpa
-10.50.0.222 registry.lab.home.arpa
+172.16.173.222 gitlab.lab.home.arpa
+172.16.173.222 registry.lab.home.arpa
 ```
 
 ## Passwords and OpenSSL

@@ -15,7 +15,7 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 STEPCA_CONTAINER="${STEPCA_CONTAINER:-step-ca}"
-STEPCA_VMBR1_IP="${STEPCA_VMBR1_IP:-10.50.0.16}"
+STEPCA_VMBR1_IP="${STEPCA_VMBR1_IP:-172.16.173.16}"
 STEPCA_ACME_DIRECTORY="${STEPCA_ACME_DIRECTORY:-https://${STEPCA_VMBR1_IP}:9000/acme/acme/directory}"
 CERT_MANAGER_VERSION="${CERT_MANAGER_VERSION:-v1.21.3}"
 CLUSTER_DIR="$root_dir/cluster"
