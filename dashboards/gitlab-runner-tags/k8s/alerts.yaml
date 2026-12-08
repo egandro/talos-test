@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gitlab-runner-tags
+  namespace: gitlab
+spec:
+  groups:
+    - name: gitlab-runner-tags
+      rules:
+        - alert: GitLabJobTagsUnsupported
+          expr: sum by (tags) (gitlab_runner_tags_pending_unmatched_jobs) > 0
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "Pending GitLab jobs with tags no runner supports: {{ $labels.tags }}"
+            description: "{{ $value }} job(s) wait for tags [{{ $labels.tags }}]. No registered runner has these tags (untagged jobs need run_untagged)."
+        - alert: GitLabJobsNoOnlineRunner
+          expr: sum by (tags) (gitlab_runner_tags_pending_no_online_runner_jobs) > 0
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "Pending GitLab jobs, matching runner is offline: {{ $labels.tags }}"
+        - alert: GitLabRunnerTagsExporterDown
+          expr: (gitlab_runner_tags_exporter_up == 0) or absent(gitlab_runner_tags_exporter_up)
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "gitlab-runner-tags exporter is not producing data"
