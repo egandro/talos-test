@@ -32,6 +32,9 @@ resources:
   limits:
     memory: 256Mi
 
+# The runner manager pod runs on the airgap nodes too.
+${RUNNER_MANAGER_SCHEDULING}
+
 runners:
   name: "airgap"
   secret: ${RUNNER_TOKEN_SECRET}

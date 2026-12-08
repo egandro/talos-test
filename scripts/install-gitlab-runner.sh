@@ -59,7 +59,19 @@ node_group_scheduling() { # group
   for t in $taints; do
     RUNNER_NODE_TOLERATIONS+=$'\n'"${pad}  \"${t%:*}\" = \"${t##*:}\""
   done
-  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS
+  # The runner manager pod itself is pinned to the group's nodes too.
+  RUNNER_NODE_LABEL_SELECTOR=""
+  RUNNER_MANAGER_SCHEDULING="nodeSelector:"
+  for kv in $labels; do
+    RUNNER_NODE_LABEL_SELECTOR+="${RUNNER_NODE_LABEL_SELECTOR:+,}${kv}"
+    RUNNER_MANAGER_SCHEDULING+=$'\n'"  \"${kv%%=*}\": \"${kv#*=}\""
+  done
+  RUNNER_MANAGER_SCHEDULING+=$'\n'"tolerations:"
+  for t in $taints; do
+    local tkv="${t%:*}"
+    RUNNER_MANAGER_SCHEDULING+=$'\n'"  - key: \"${tkv%%=*}\""$'\n'"    operator: \"Equal\""$'\n'"    value: \"${tkv#*=}\""$'\n'"    effect: \"${t##*:}\""
+  done
+  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
 }
 
 RUN_UNTAGGED=true
@@ -115,6 +127,29 @@ done
 
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
+
+# fastlane/airgap runners are useless without their nodes: create them if there
+# are none (idempotent), then require at least one Ready. Set
+# GITLAB_RUNNER_AUTO_NODES=false to only check and fail instead of creating.
+ready_group_nodes() {
+  kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" --no-headers 2>/dev/null |
+    awk '$2 == "Ready" {n++} END {print n+0}'
+}
+if ((!UNINSTALL)) && [[ "$FLAVOR" == fastlane || "$FLAVOR" == airgap ]]; then
+  if (($(ready_group_nodes) == 0)); then
+    if [[ "${GITLAB_RUNNER_AUTO_NODES:-true}" == "true" ]]; then
+      log "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); creating them"
+      "$script_dir/nodegroup.sh" "$FLAVOR" create
+    fi
+    for _ in $(seq 1 60); do
+      (($(ready_group_nodes) > 0)) && break
+      sleep 5
+    done
+    (($(ready_group_nodes) > 0)) ||
+      die "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); run 'make $FLAVOR-create' first"
+  fi
+  log "$FLAVOR nodes: $(kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" -o name | tr '\n' ' ')"
+fi
 
 if ((UNINSTALL)); then
   log "uninstalling $RUNNER_RELEASE"
@@ -229,7 +264,7 @@ if [[ "$FLAVOR" == airgap ]]; then
   kubectl apply -f "$RENDERED_DIR/gitlab-runner-airgap-networkpolicy.yaml" >/dev/null
 fi
 
-envsubst '${GITLAB_HOST} ${RUNNER_CONCURRENCY} ${RUNNER_CA_SECRET} ${RUNNER_TOKEN_SECRET} ${RUNNER_NAMESPACE} ${RUNNER_NODE_SELECTOR} ${RUNNER_NODE_TOLERATIONS}' \
+envsubst '${GITLAB_HOST} ${RUNNER_CONCURRENCY} ${RUNNER_CA_SECRET} ${RUNNER_TOKEN_SECRET} ${RUNNER_NAMESPACE} ${RUNNER_NODE_SELECTOR} ${RUNNER_NODE_TOLERATIONS} ${RUNNER_MANAGER_SCHEDULING}' \
   < "$root_dir/config/$VALUES_TEMPLATE" > "$VALUES_FILE"
 
 log "installing $RUNNER_RELEASE ($RUNNER_CHART_VERSION)"

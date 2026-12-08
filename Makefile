@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
+.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-add-gitlab-registry talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -18,7 +18,6 @@ all:
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
 	$(MAKE) gitlab-runner-monitoring
-	$(MAKE) gitlab-registry-auth
 
 stack: all
 
@@ -104,6 +103,11 @@ gitlab-runner-monitoring:
 
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
+
+# NOT part of "all". Run by hand after "make all": creates the GitLab container
+# registry, its read-only pull credentials, and configures the nodes to use it.
+cluster-add-gitlab-registry:
+	./scripts/cluster-add-gitlab-registry.sh
 
 # --- Node groups: opt-in extra nodes (never part of "all") -------------------
 # Groups are defined by TALOS_<GROUP>_* in env.sample / .env.

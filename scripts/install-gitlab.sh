@@ -209,19 +209,41 @@ mkdir -p "$RENDERED_DIR"
 envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \${NGINX_IP} \${GITLAB_DEPS_NAMESPACE} \${GARAGE_NAMESPACE}" \
   < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
 
-log "installing GitLab CE $GITLAB_CHART_VERSION"
+# The container registry is NOT created by 'make gitlab'/'make all'. It is
+# enabled afterwards by 'make cluster-add-gitlab-registry' (which sets
+# GITLAB_REGISTRY_ENABLED=true). Once deployed it stays enabled on re-runs.
+if [[ -z "${GITLAB_REGISTRY_ENABLED:-}" ]]; then
+  if kubectl -n "$GITLAB_NAMESPACE" get deployment/gitlab-registry >/dev/null 2>&1; then
+    GITLAB_REGISTRY_ENABLED=true
+  else
+    GITLAB_REGISTRY_ENABLED=false
+  fi
+fi
+
+log "installing GitLab CE $GITLAB_CHART_VERSION (registry enabled: $GITLAB_REGISTRY_ENABLED)"
 helm repo add gitlab https://charts.gitlab.io --force-update >/dev/null
 helm repo update gitlab >/dev/null
 helm upgrade --install gitlab gitlab/gitlab \
   --namespace "$GITLAB_NAMESPACE" \
   --version "$GITLAB_CHART_VERSION" \
   --values "$VALUES_FILE" \
-  --wait --timeout 40m
+  --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
+  --timeout 40m
+
+# Not 'helm --wait': Deployments have a hard 10m progress deadline that
+# --timeout cannot extend, and the first image pulls (registry.gitlab.com)
+# routinely take longer. Wait for availability instead, which has no such limit.
+log "waiting for GitLab to become available (first image pulls can take 20+ min)"
+kubectl -n "$GITLAB_NAMESPACE" wait --for=condition=Available deployment --all --timeout=40m
+kubectl -n "$GITLAB_NAMESPACE" wait --for=condition=Ready pod -l app=gitaly --timeout=40m >/dev/null
+
+registry_deploy=gitlab-webservice-default  # harmless duplicate when registry is off
+[[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && registry_deploy=gitlab-registry
 
 if ((release_existed && secrets_changed)); then
   log "secrets changed; restarting GitLab components"
   for deploy in \
-    gitlab-registry \
+    ${registry_deploy} \
     gitlab-webservice-default \
     gitlab-sidekiq-all-in-1-v2 \
     gitlab-toolbox \
@@ -232,7 +254,7 @@ if ((release_existed && secrets_changed)); then
     fi
   done
   for deploy in \
-    gitlab-registry \
+    ${registry_deploy} \
     gitlab-webservice-default \
     gitlab-sidekiq-all-in-1-v2 \
     gitlab-toolbox \
@@ -242,7 +264,9 @@ if ((release_existed && secrets_changed)); then
 fi
 
 log "waiting for step-ca certificates"
-for cert in gitlab-tls registry-tls; do
+certs=(gitlab-tls)
+[[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && certs+=(registry-tls)
+for cert in "${certs[@]}"; do
   for _ in $(seq 1 120); do
     kubectl -n "$GITLAB_NAMESPACE" get certificate/"$cert" >/dev/null 2>&1 && break
     sleep 2
@@ -278,7 +302,9 @@ check_https() {
 
 log "checking HTTPS endpoints"
 check_https "https://${GITLAB_HOST}/users/sign_in" "$GITLAB_HOST" '200|302'
-check_https "https://${REGISTRY_HOST}/v2/" "$REGISTRY_HOST" '200|401'
+if [[ "$GITLAB_REGISTRY_ENABLED" == "true" ]]; then
+  check_https "https://${REGISTRY_HOST}/v2/" "$REGISTRY_HOST" '200|401'
+fi
 
 log "checking SSH port $GITLAB_SSH_PORT"
 for _ in $(seq 1 30); do
@@ -293,7 +319,7 @@ cat <<EOF
 GitLab CE is ready.
 
   Web:      https://${GITLAB_HOST}
-  Registry: https://${REGISTRY_HOST}
+  Registry: $([[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && echo "https://${REGISTRY_HOST}" || echo "not created yet (run: make cluster-add-gitlab-registry)")
   SSH:      ssh://git@${GITLAB_HOST}:${GITLAB_SSH_PORT}
 
   Root login: root / GITLAB_ROOT_PASSWORD (from .env)

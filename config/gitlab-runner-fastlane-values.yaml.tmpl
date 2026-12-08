@@ -31,6 +31,9 @@ resources:
   limits:
     memory: 256Mi
 
+# The runner manager pod runs on the fastlane nodes too.
+${RUNNER_MANAGER_SCHEDULING}
+
 runners:
   name: "fastlane"
   secret: ${RUNNER_TOKEN_SECRET}
