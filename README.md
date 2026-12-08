@@ -198,8 +198,9 @@ make gitlab-runner-airgap
 make nodegroup-create GROUP=<group>   # generic form, also nodegroup-drop/-status/...
 ```
 
-Jobs opt in with `tags: [fastlane]` or `tags: [airgap]`. These runners do not
-take untagged jobs. Without nodes in the group such jobs stay pending until
+Jobs opt in with `tags: [fastlane]` or `tags: [airgap]`. No runner takes
+untagged jobs, the default one included (`tags: [default]`); this is deliberate,
+so a job without tags stays pending instead of running on the default runner. Without nodes in the group such jobs stay pending until
 `make <group>-create`. The runners show up in the existing GitLab Runner
 Grafana dashboard's `job` dropdown, so they need no monitoring target of their
 own. `make destroy-vms` also removes the group VMs. After `make rebuild` run

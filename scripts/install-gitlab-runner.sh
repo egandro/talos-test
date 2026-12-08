@@ -3,6 +3,7 @@
 #
 #   install-gitlab-runner.sh [default|fastlane|airgap] [--uninstall]
 #
+# No runner runs untagged jobs (RUN_UNTAGGED=false); every job needs the runner's tag.
 # "fastlane" is a second runner that only takes jobs tagged "fastlane" and
 # only schedules them on the fastlane nodes (see scripts/nodegroup.sh).
 # "airgap" is a runner for jobs tagged "airgap" on the airgap nodes, in its own namespace,
@@ -74,7 +75,12 @@ node_group_scheduling() { # group
   export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
 }
 
-RUN_UNTAGGED=true
+# run_untagged is false for the default runner too, on purpose: we do NOT want
+# it to pick up jobs without tags. Jobs must opt in with tags: [<runner tag>],
+# so an untagged job stays pending instead of silently running here. Set to
+# true only if you really want a catch-all runner (then recreate the runner:
+# --uninstall, then install; the setting is applied at registration only).
+RUN_UNTAGGED=false
 VALUES_TEMPLATE="gitlab-runner-default-values.yaml.tmpl"
 if [[ "$FLAVOR" == fastlane ]]; then
   RUNNER_RELEASE="${GITLAB_RUNNER_FASTLANE_RELEASE:-gitlab-runner-fastlane}"
@@ -82,7 +88,6 @@ if [[ "$FLAVOR" == fastlane ]]; then
   RUNNER_TOKEN_SECRET="${GITLAB_RUNNER_FASTLANE_TOKEN_SECRET:-gitlab-runner-fastlane-token}"
   RUNNER_DESCRIPTION="${GITLAB_RUNNER_FASTLANE_DESCRIPTION:-fastlane}"
   RUNNER_TAG="${GITLAB_RUNNER_FASTLANE_TAG:-fastlane}"
-  RUN_UNTAGGED=false
   VALUES_TEMPLATE="gitlab-runner-fastlane-values.yaml.tmpl"
 
   node_group_scheduling fastlane
@@ -95,7 +100,6 @@ if [[ "$FLAVOR" == airgap ]]; then
   RUNNER_TOKEN_SECRET="${GITLAB_RUNNER_AIRGAP_TOKEN_SECRET:-gitlab-runner-airgap-token}"
   RUNNER_DESCRIPTION="${GITLAB_RUNNER_AIRGAP_DESCRIPTION:-airgap}"
   RUNNER_TAG="${GITLAB_RUNNER_AIRGAP_TAG:-airgap}"
-  RUN_UNTAGGED=false
   VALUES_TEMPLATE="gitlab-runner-airgap-values.yaml.tmpl"
   node_group_scheduling airgap
 
