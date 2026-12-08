@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-add-gitlab-registry talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
+.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-add-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -103,6 +103,25 @@ gitlab-runner-monitoring:
 
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
+
+# Dedicated GitLab admin user (labadmin) - password defaults to the root password.
+# glab-login creates it automatically if missing. Not part of "all".
+gitlab-admin:
+	./scripts/install-gitlab-admin.sh
+
+gitlab-admin-remove:
+	./scripts/install-gitlab-admin.sh --uninstall
+
+# glab (GitLab CLI): log in to the lab GitLab as labadmin (not root) / remove it again. Only the
+# lab host's entry in glab's config is touched. Not part of "all".
+glab-login:
+	./scripts/install-glab-login.sh
+
+glab-logout:
+	./scripts/install-glab-login.sh --uninstall
+
+glab-logout-manual:
+	./scripts/install-glab-login.sh --manual
 
 # NOT part of "all". Run by hand after "make all": creates the GitLab container
 # registry, its read-only pull credentials, and configures the nodes to use it.
