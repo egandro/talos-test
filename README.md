@@ -15,7 +15,8 @@ make cluster   # install Talos, bootstrap Kubernetes, configure MetalLB
 make info-vms  # show each VM and its vmbr1 IP
 make eject-isos # detach the Talos ISO from all VMs (also done by make cluster)
 make cert-manager  # install cert-manager with the step-ca ACME issuer
-make nginx         # install ingress-nginx + a demo site with a step-ca cert
+make ingress       # install ingress-nginx
+make nginx-demo    # deploy a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
 make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
 make metrics-server # install metrics-server for kubectl top / HPA
@@ -81,8 +82,8 @@ ClusterIssuer. It also adds the `acme` provisioner to step-ca if it is missing
 (using `STEPCA_PASSWORD` from `.env`) and forwards `lab.home.arpa` DNS lookups
 to the lab dnsmasq.
 
-`make nginx` installs ingress-nginx with its LoadBalancer pinned to
-`172.16.173.222` and deploys a demo nginx at `https://nginx.lab.home.arpa` with a
+`make ingress` installs ingress-nginx with its LoadBalancer pinned to
+`172.16.173.222`, and `make nginx-demo` deploys a demo nginx at `https://nginx.lab.home.arpa` with a
 certificate from step-ca (`nginx-demo-tls`).
 
 ## Monitoring

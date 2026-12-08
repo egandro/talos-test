@@ -100,4 +100,4 @@ kubectl apply -f "$CLUSTER_DIR/rendered/step-ca-issuer.yaml"
 kubectl wait --for=condition=Ready clusterissuer/step-ca-acme --timeout=120s ||
   die "ClusterIssuer step-ca-acme did not become Ready"
 
-log "cert-manager is ready; run 'make nginx' next"
+log "cert-manager is ready; run 'make ingress' next"

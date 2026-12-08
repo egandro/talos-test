@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all stack iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-add-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap gitlab-runner-tags gitlab-runner-tags-remove
+.PHONY: all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -18,9 +18,6 @@ all:
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
 	$(MAKE) gitlab-runner-monitoring
-	$(MAKE) gitlab-runner-tags
-
-stack: all
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -59,8 +56,6 @@ ingress:
 
 nginx-demo:
 	./scripts/install-nginx-demo.sh
-
-nginx: ingress nginx-demo
 
 monitoring:
 	./scripts/install-monitoring.sh
@@ -102,13 +97,6 @@ gitlab-runner:
 gitlab-runner-monitoring:
 	./scripts/install-gitlab-runner-monitoring.sh
 
-# Pending jobs per tag set + unsupported-tag alert + dashboard (see dashboards/gitlab-runner-tags/README.md)
-gitlab-runner-tags:
-	$(MAKE) -C dashboards/gitlab-runner-tags install
-
-gitlab-runner-tags-remove:
-	$(MAKE) -C dashboards/gitlab-runner-tags uninstall
-
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
 
@@ -133,8 +121,8 @@ glab-logout-manual:
 
 # NOT part of "all". Run by hand after "make all": creates the GitLab container
 # registry, its read-only pull credentials, and configures the nodes to use it.
-cluster-add-gitlab-registry:
-	./scripts/cluster-add-gitlab-registry.sh
+cluster-use-gitlab-registry:
+	./scripts/cluster-use-gitlab-registry.sh
 
 # --- Node groups: opt-in extra nodes (never part of "all") -------------------
 # Groups are defined by TALOS_<GROUP>_* in env.sample / .env.

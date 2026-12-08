@@ -69,7 +69,7 @@ fi
 kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
-  die "ingress-nginx not found; run 'make nginx' first"
+  die "ingress-nginx not found; run 'make ingress' first"
 kubectl get storageclass/local-path >/dev/null 2>&1 ||
   die "StorageClass local-path not found; run 'make monitoring' first"
 
@@ -210,7 +210,7 @@ envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \
   < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
 
 # The container registry is NOT created by 'make gitlab'/'make all'. It is
-# enabled afterwards by 'make cluster-add-gitlab-registry' (which sets
+# enabled afterwards by 'make cluster-use-gitlab-registry' (which sets
 # GITLAB_REGISTRY_ENABLED=true). Once deployed it stays enabled on re-runs.
 if [[ -z "${GITLAB_REGISTRY_ENABLED:-}" ]]; then
   if kubectl -n "$GITLAB_NAMESPACE" get deployment/gitlab-registry >/dev/null 2>&1; then
@@ -319,7 +319,7 @@ cat <<EOF
 GitLab CE is ready.
 
   Web:      https://${GITLAB_HOST}
-  Registry: $([[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && echo "https://${REGISTRY_HOST}" || echo "not created yet (run: make cluster-add-gitlab-registry)")
+  Registry: $([[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && echo "https://${REGISTRY_HOST}" || echo "not created yet (run: make cluster-use-gitlab-registry)")
   SSH:      ssh://git@${GITLAB_HOST}:${GITLAB_SSH_PORT}
 
   Root login: root / GITLAB_ROOT_PASSWORD (from .env)

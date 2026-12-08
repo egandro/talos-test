@@ -87,7 +87,7 @@ fi
 kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
-  die "ingress-nginx not found; run 'make nginx' first"
+  die "ingress-nginx not found; run 'make ingress' first"
 
 check_dns() {
   command -v dig >/dev/null 2>&1 || { log "dig not found; skipping DNS preflight"; return 0; }
