@@ -237,6 +237,13 @@ log "waiting for GitLab to become available (first image pulls can take 20+ min)
 kubectl -n "$GITLAB_NAMESPACE" wait --for=condition=Available deployment --all --timeout=40m
 kubectl -n "$GITLAB_NAMESPACE" wait --for=condition=Ready pod -l app=gitaly --timeout=40m >/dev/null
 
+# Self sign-up is off. The chart can only set that as an initial default (fresh database),
+# so enforce it on every run; users are created by an admin (make gitlab-admin).
+log "disabling self sign-up"
+kubectl -n "$GITLAB_NAMESPACE" exec deployment/gitlab-toolbox -c toolbox -- gitlab-rails runner \
+  "ApplicationSetting.current.update!(signup_enabled: false)" >/dev/null 2>&1 ||
+  echo "warning: could not disable self sign-up; set it in Admin > Settings > General > Sign-up restrictions" >&2
+
 registry_deploy=gitlab-webservice-default  # harmless duplicate when registry is off
 [[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && registry_deploy=gitlab-registry
 

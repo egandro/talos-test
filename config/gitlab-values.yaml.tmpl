@@ -79,6 +79,9 @@ global:
       key: valkey-password
 
   appConfig:
+    # Self sign-up off on a fresh install (existing installs: scripts/install-gitlab.sh sets it).
+    initialDefaults:
+      signupEnabled: false
     object_store:
       enabled: true
       proxy_download: true
@@ -272,6 +275,11 @@ registry:
   storage:
     secret: gitlab-registry-storage
     key: config
+    # Stream image layers through the registry instead of redirecting clients to Garage's
+    # in-cluster address (garage.gitlab-deps.svc.cluster.local), which the nodes' container runtime
+    # cannot resolve (it does not use CoreDNS).
+    redirect:
+      disable: true
   ingress:
     enabled: true
     tls:

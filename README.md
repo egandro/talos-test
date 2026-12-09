@@ -117,6 +117,9 @@ and PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches
 all namespaces, so GitLab and GitLab Runner dashboards can be added later
 without changing the monitoring release.
 
+`make monitoring-notifications` sends Grafana and Alertmanager alerts to the
+lab's ntfy server; see [`docs/ntfy.md`](docs/ntfy.md).
+
 See [`docs/grafana.md`](docs/grafana.md) for importing and provisioning
 dashboards, the GitLab and GitLab Runner dashboard recommendations, and the
 Proxmox cluster dashboard.
@@ -169,10 +172,46 @@ OpenSSL commands, monitoring and resource notes.
 `make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
 and Freelens pod metrics.
 
+## Node DNS and the lab names (image pulls)
+
+Image pulls are done by the node's container runtime, which uses the **node's own DNS**, not
+CoreDNS. The nodes get their DNS server from DHCP (`172.30.0.1`), and that server does not know
+`*.lab.home.arpa`, so a pull from `registry.lab.home.arpa` (GitLab registry) or `artifacts.lab.home.arpa`
+failed with `lookup ... on 127.0.0.53:53: no such host`, even though pods resolve the names (CoreDNS
+forwards to the lab dnsmasq). The GitLab registry had the same problem.
+
+`make cluster-lab-hosts` is the workaround: it adds Talos `machine.network.extraHostEntries`
+(the node's `/etc/hosts`) on all nodes, no reboot, mapping `NGINX_IP` to the GitLab, registry and
+Artifact Keeper host names. `make cluster-use-gitlab-registry` and `make cluster-use-ak-registry` run it
+itself. Notes:
+
+- The entries must follow `NGINX_IP`; rerun the target if the ingress address changes. Re-running is
+  safe: names a node already has are skipped (Talos appends list entries, so earlier versions piled
+  up duplicates; they are harmless). More names go in `.env`: `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"`
+  (names for `NGINX_IP`) and `LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 x y"`
+  (other IPs), see `env.sample`.
+- `./scripts/cluster-lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
+- The proper fix is a DNS server for the nodes that knows the lab names (for example the lab
+  dnsmasq on `172.16.173.10`, which also forwards public names) set in the machine config
+  (`machine.network.nameservers`) or handed out by DHCP.
+- Check on a node: `talosctl -e <cp-ip> -n <node-ip> read /etc/hosts`.
+- The GitLab registry keeps its data in Garage and by default redirects pulls to Garage's in-cluster
+  address, which the nodes cannot resolve either. `registry.storage.redirect.disable: true` in
+  `config/gitlab-values.yaml.tmpl` makes the registry stream the layers itself.
+
+## Artifact Keeper
+
+`make artifact-keeper` installs [Artifact Keeper](https://github.com/artifact-keeper/artifact-keeper)
+with its Helm chart (`make artifact-keeper-remove` uninstalls it). It is not part of `make all`.
+See [`docs/artifact-keeper.md`](docs/artifact-keeper.md) for DNS, the admin user and installing
+the `ak` CLI on Debian, Alpine and Arch. `make ak-login` / `make ak-logout` log the local `ak` CLI
+in and out, and `make cluster-use-ak-registry` makes the cluster pull images from its registry.
+
 ## Node groups and extra runners
 
 Optional groups of extra worker nodes, managed by `scripts/nodegroup.sh`. They
-are opt-in and **not** created by `make all`. Each group has its own VMs, a
+are created by `make all` (the `gitlab-runner-fastlane` and `gitlab-runner-airgap`
+targets create the VMs if none exist), or by hand with the commands below. Each group has its own VMs, a
 label and a taint, so only pods that select the label and tolerate the taint run
 there. A group is defined by `TALOS_<GROUP>_*` settings in `env.sample` /
 `.env` (count, sizing, `VM_ID_BASE`, and optional `VM_PREFIX`, `LABELS`,

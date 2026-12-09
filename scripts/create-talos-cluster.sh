@@ -164,9 +164,17 @@ EOF
   policy_args=(--config-patch-control-plane "@$CLUSTER_DIR/flannel-patch.yaml")
 fi
 
+# The lab names (GitLab, its registry, Artifact Keeper, plus LAB_EXTRA_HOST_* from .env) go into
+# every node's /etc/hosts from first boot: the nodes' own DNS does not know them, and image pulls
+# use it. Later installs/removals of services never touch this.
+# shellcheck disable=SC1091
+. "$script_dir/lab-hosts-common.sh"
+lab_hosts_wanted | lab_hosts_patch_yaml > "$CLUSTER_DIR/hosts-patch.yaml"
+
 log "generating machine configs"
 talosctl gen config "$CLUSTER_NAME" "https://${VIP}:6443" \
   --with-secrets "$CLUSTER_DIR/secrets.yaml" \
+  --config-patch "@$CLUSTER_DIR/hosts-patch.yaml" \
   --install-disk "$INSTALL_DISK" \
   --install-image "factory.talos.dev/metal-installer/${schematic_id}:${TALOS_VERSION}" \
   --kubernetes-version "$K8S_VERSION" \

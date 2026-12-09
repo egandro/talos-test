@@ -1,0 +1,78 @@
+# Rendered by scripts/install-artifact-keeper.sh (envsubst); passed to helm as -f.
+# Chart: artifact-keeper/artifact-keeper (https://artifact-keeper.github.io/artifact-keeper-iac/)
+
+# Backend and web UI image tags are the chart's defaults for the pinned chart version.
+
+backend:
+  # Unauthenticated GET /metrics on :9091. Without it the chart's ServiceMonitor scrapes the
+  # admin API path, which answers 401 to Prometheus (no ak_* data). 9091 is not exposed by the ingress.
+  metricsListener:
+    enabled: true
+  # The admin password comes from a Secret (the chart refuses it in plain backend.env).
+  environmentSecrets:
+    - name: ADMIN_PASSWORD
+      secretKeyRef:
+        name: ${AK_ADMIN_SECRET}
+        key: ADMIN_PASSWORD
+  persistence:
+    size: "${AK_STORAGE_SIZE}"
+    storageClass: local-path
+  scanWorkspace:
+    size: 2Gi
+  # The chart mounts the storage volume with subPath (/data/storage, /data/backups, ...). On the
+  # lab's local-path volumes those subPath mounts come up as empty root-owned directories the
+  # backend (uid 1001) cannot write to ("Storage write failed"). Mount the same volume whole at
+  # /store (the volume root is world-writable) and point the backend there instead.
+  extraVolumes:
+    - name: ak-store
+      persistentVolumeClaim:
+        claimName: artifact-keeper-storage
+  extraVolumeMounts:
+    - name: ak-store
+      mountPath: /store
+  env:
+    STORAGE_PATH: /store/storage
+    BACKUP_PATH: /store/backups
+    PLUGINS_DIR: /store/plugins
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+
+# External database: the PostgreSQL in gitlab-deps (see docs/artifact-keeper.md).
+# The password is passed with --set-string by the install script.
+postgres:
+  enabled: false
+externalDatabase:
+  host: postgresql.${AK_DB_NAMESPACE}.svc.cluster.local
+  port: 5432
+  username: ${AK_DB_USER}
+  database: ${AK_DB_NAME}
+
+# Heavy optional components are off in the lab: full-text search, vulnerability scanning
+# and SBOM analysis. Switch them on in .env (AK_OPENSEARCH, AK_SCANNING) if needed.
+opensearch:
+  enabled: ${AK_OPENSEARCH}
+trivy:
+  enabled: ${AK_SCANNING}
+scannerAdapter:
+  enabled: ${AK_SCANNING}
+dependencyTrack:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ${AK_HOST}
+  annotations:
+    cert-manager.io/cluster-issuer: step-ca-acme
+  tls:
+    enabled: true
+    secretName: artifact-keeper-tls
+
+# Scraped by the Prometheus from make monitoring (it selects all ServiceMonitors).
+serviceMonitor:
+  enabled: ${AK_SERVICEMONITOR}
+
+# The chart's NetworkPolicies restrict egress; the lab backend must reach PostgreSQL in
+# gitlab-deps, so they are off (the lab has no other policies on this namespace).
+networkPolicy:
+  enabled: false

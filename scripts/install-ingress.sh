@@ -57,6 +57,11 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
   --values "$RENDERED_DIR/ingress-nginx-values.yaml" \
   --wait --timeout 10m
 
+if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then
+  log "creating the ingress-nginx ServiceMonitor"
+  kubectl apply -f "$root_dir/config/ingress-nginx-servicemonitor.yaml" >/dev/null
+fi
+
 log "waiting for ingress-nginx LoadBalancer IP $NGINX_IP"
 for _ in $(seq 1 90); do
   ip="$(kubectl -n ingress-nginx get svc ingress-nginx-controller \

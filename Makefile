@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap
+.PHONY: cluster-lab-hosts all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -15,9 +15,13 @@ all:
 	$(MAKE) valkey
 	$(MAKE) garage
 	$(MAKE) gitlab
+	$(MAKE) gitlab-admin
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
+	$(MAKE) gitlab-runner-fastlane
+	$(MAKE) gitlab-runner-airgap
 	$(MAKE) gitlab-runner-monitoring
+	$(MAKE) gitlab-runner-tags
 
 iso:
 	./scripts/install-talos-iso.sh
@@ -63,6 +67,10 @@ monitoring:
 proxmox-monitoring:
 	./scripts/install-proxmox-monitoring.sh
 
+# Send Alertmanager and Grafana alerts to the lab's ntfy server (rerun after `make monitoring`).
+monitoring-notifications:
+	./scripts/install-monitoring-notifications.sh
+
 # Download a dashboard JSON: make download-dashboard ID=10347 OUT=/tmp/proxmox-monitoring.json
 download-dashboard:
 	./scripts/download-grafana-dashboard.sh "$(ID)" "$(OUT)" \
@@ -97,16 +105,28 @@ gitlab-runner:
 gitlab-runner-monitoring:
 	./scripts/install-gitlab-runner-monitoring.sh
 
+# Custom dashboard + exporter + alert for pending CI jobs per runner tag (dashboards/gitlab-runner-tags).
+gitlab-runner-tags:
+	$(MAKE) -C dashboards/gitlab-runner-tags install
+
+gitlab-runner-tags-remove:
+	$(MAKE) -C dashboards/gitlab-runner-tags uninstall
+
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
 
 # Dedicated GitLab admin user (labadmin) - password defaults to the root password.
-# glab-login creates it automatically if missing. Not part of "all".
+# Part of "all" (right after gitlab); glab-login also creates it if missing.
 gitlab-admin:
 	./scripts/install-gitlab-admin.sh
 
 gitlab-admin-remove:
 	./scripts/install-gitlab-admin.sh --uninstall
+
+# Short names for the same thing.
+labadmin: gitlab-admin
+
+labadmin-remove: gitlab-admin-remove
 
 # glab (GitLab CLI): log in to the lab GitLab as labadmin (not root) / remove it again. Only the
 # lab host's entry in glab's config is touched. Not part of "all".
@@ -119,12 +139,46 @@ glab-logout:
 glab-logout-manual:
 	./scripts/install-glab-login.sh --manual
 
+# Artifact Keeper (artifact-keeper Helm chart, database in the lab PostgreSQL).
+# NOT part of "all". See docs/artifact-keeper.md.
+artifact-keeper:
+	./scripts/install-artifact-keeper.sh
+
+# Grafana dashboard for Artifact Keeper (dashboards/artifact-keeper).
+artifact-keeper-dashboard:
+	$(MAKE) -C dashboards/artifact-keeper install
+
+artifact-keeper-dashboard-remove:
+	$(MAKE) -C dashboards/artifact-keeper uninstall
+
+artifact-keeper-remove:
+	./scripts/install-artifact-keeper.sh --uninstall
+
+# ak (Artifact Keeper CLI): log in to the lab Artifact Keeper as admin / remove it again. Only the
+# lab instance of ak's config is touched. Not part of "all".
+ak-login:
+	./scripts/install-ak-login.sh
+
+ak-logout:
+	./scripts/install-ak-login.sh --uninstall
+
+ak-logout-manual:
+	./scripts/install-ak-login.sh --manual
+
+# NOT part of "all". Run by hand after "make artifact-keeper": makes the cluster pull images from the
+# Artifact Keeper registry (OCI repository, read-only service account, pull secrets, Talos node config).
+cluster-use-ak-registry:
+	./scripts/cluster-use-ak-registry.sh
+
+cluster-use-ak-registry-remove:
+	./scripts/cluster-use-ak-registry.sh --uninstall
+
 # NOT part of "all". Run by hand after "make all": creates the GitLab container
 # registry, its read-only pull credentials, and configures the nodes to use it.
 cluster-use-gitlab-registry:
 	./scripts/cluster-use-gitlab-registry.sh
 
-# --- Node groups: opt-in extra nodes (never part of "all") -------------------
+# --- Node groups: extra nodes, created by the fastlane/airgap runner targets in "all" -------------------
 # Groups are defined by TALOS_<GROUP>_* in env.sample / .env.
 #   make nodegroup-create GROUP=fastlane [COUNT=3]
 #   make nodegroup-drop   GROUP=fastlane [NODES="talos-fast2"] [FORCE=1] [YES=1]
@@ -154,7 +208,8 @@ $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
 endef
 $(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
 
-# Runners for the node groups (airgap also gets NetworkPolicies).
+# Runners for the node groups (airgap also gets NetworkPolicies). Part of "all"; they create
+# their node group (extra VMs) if it does not exist yet.
 gitlab-runner-fastlane:
 	./scripts/install-gitlab-runner.sh fastlane
 
@@ -162,3 +217,6 @@ gitlab-runner-fastlane:
 # NetworkPolicy limits job pods to the lab's GitLab and registry.
 gitlab-runner-airgap:
 	./scripts/install-gitlab-runner.sh airgap
+
+cluster-lab-hosts:
+	./scripts/cluster-lab-hosts.sh

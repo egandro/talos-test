@@ -6,3 +6,7 @@ controller:
     annotations:
       metallb.io/loadBalancerIPs: "${NGINX_IP}"
       metallb.io/allow-shared-ip: "nginx"
+  # Expose the controller's Prometheus metrics (port 10254). The ServiceMonitor is
+  # config/ingress-nginx-servicemonitor.yaml, applied once the Prometheus CRDs exist.
+  metrics:
+    enabled: true

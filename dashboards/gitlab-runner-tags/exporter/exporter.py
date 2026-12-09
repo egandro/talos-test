@@ -30,7 +30,7 @@ EXTERNAL_URL = os.environ.get("GITLAB_EXTERNAL_URL", "").rstrip("/")
 UNTAGGED = "(untagged)"
 
 JOBS_Q = """query($after: String) { jobs(statuses: [PENDING], first: 100, after: $after) {
-  pageInfo { hasNextPage endCursor } nodes { id name webPath stuck tags queuedAt createdAt } } }"""
+  pageInfo { hasNextPage endCursor } nodes { id name webPath refName pipeline { path } stuck tags queuedAt createdAt } } }"""
 RUNNERS_Q = """query($after: String) { runners(first: 100, after: $after) {
   pageInfo { hasNextPage endCursor }
   nodes { description status runUntagged paused runnerType tagList } } }"""
@@ -141,6 +141,10 @@ def collect():
         add(line("gitlab_runner_tags_pending_job_info", {
             "job_id": j["id"].rsplit("/", 1)[-1], "name": j["name"] or "?",
             "project": (j["webPath"] or "").split("/-/")[0].strip("/"),
+            "project_url": EXTERNAL_URL + "/" + (j["webPath"] or "").split("/-/")[0].strip("/"),
+            "ref": j.get("refName") or "",
+            "pipeline_url": EXTERNAL_URL + ((j.get("pipeline") or {}).get("path") or ""),
+            "pipeline_id": "Pipeline #" + ((j.get("pipeline") or {}).get("path") or "").rsplit("/", 1)[-1] + " \u2197",
             "tags": ",".join(tags) or UNTAGGED,
             "supported": "yes" if covered(tags, usable) else "NO",
             "stuck": str(bool(j.get("stuck"))).lower(),
@@ -174,7 +178,10 @@ def poll():
         except Exception as e:  # keep serving; report up=0
             print(f"poll failed: {e}", file=sys.stderr, flush=True)
             lines, ok, last = [], 0, None
-        lines += ["# TYPE gitlab_runner_tags_exporter_up gauge", f"gitlab_runner_tags_exporter_up {ok}",
+        lines += ["# HELP gitlab_runner_tags_exporter_poll_interval_seconds How often the exporter polls the GitLab API.",
+                  "# TYPE gitlab_runner_tags_exporter_poll_interval_seconds gauge",
+                  f"gitlab_runner_tags_exporter_poll_interval_seconds {INTERVAL}",
+                  "# TYPE gitlab_runner_tags_exporter_up gauge", f"gitlab_runner_tags_exporter_up {ok}",
                   "# TYPE gitlab_runner_tags_exporter_poll_duration_seconds gauge",
                   f"gitlab_runner_tags_exporter_poll_duration_seconds {time.time() - t0:.3f}"]
         if last:

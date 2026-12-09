@@ -73,6 +73,12 @@ machine:
           password: ${token}
 YAML
 
+# The nodes cannot resolve the lab names through their own DNS; the hosts entries are set when the
+# cluster is created (see lab-hosts-common.sh). Only check them here, never patch.
+# shellcheck disable=SC1091
+. "$script_dir/lab-hosts-common.sh"
+lab_hosts_check || true
+
 mapfile -t ips < <(kubectl get nodes -o json | jq -r '.items[].status.addresses[] | select(.type=="InternalIP") | .address')
 ((${#ips[@]} > 0)) || die "no nodes found"
 

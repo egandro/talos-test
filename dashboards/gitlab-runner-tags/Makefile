@@ -1,4 +1,4 @@
-# GitLab Runner Tags: pending CI jobs per tag set, registered runner tags,
+# GitLab CI Runner Tags: pending CI jobs per tag set, registered runner tags,
 # unsupported-tag alert and Grafana dashboard. Self-contained.
 #
 #   make install     token + exporter + alerts + dashboard
@@ -29,7 +29,7 @@ install:
 	$(K) label configmap gitlab-runner-tags-dashboard grafana_dashboard=1 --overwrite
 	$(K) rollout restart deployment/gitlab-runner-tags-exporter
 	$(K) rollout status deployment/gitlab-runner-tags-exporter --timeout=120s
-	@echo "Grafana dashboard: GitLab Runner Tags"
+	@echo "Grafana dashboard: GitLab CI Runner Tags"
 
 uninstall:
 	-$(K) delete configmap gitlab-runner-tags-dashboard --ignore-not-found

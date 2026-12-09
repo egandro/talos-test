@@ -162,7 +162,10 @@ kubectl -n gitlab exec deployment/gitlab-toolbox -c toolbox -- gitlab-rails runn
 keys_added=0 keys_present=0 keys_failed=0
 if [[ -s "$GITLAB_ADMIN_AUTHORIZED_KEY" ]]; then
   log "adding SSH keys from $GITLAB_ADMIN_AUTHORIZED_KEY"
-  existing_keys="$(api GET "/users/$uid/keys?per_page=100" | jq -r '.[].key' 2>/dev/null | awk '{print $1" "$2}')"
+  keys_resp="$(api GET "/users/$uid/keys?per_page=100")" || die "could not list SSH keys of $GITLAB_ADMIN_USER (API call failed)"
+  jq -e 'type == "array"' <<<"$keys_resp" >/dev/null 2>&1 ||
+    die "could not list SSH keys of $GITLAB_ADMIN_USER: $(jq -r '.message // .error // .' <<<"$keys_resp" 2>/dev/null | head -c 300)"
+  existing_keys="$(jq -r '.[].key' <<<"$keys_resp" | awk '{print $1" "$2}')"
   n=0
   # Normalise each line to "<type> <base64> [comment]", dropping leading
   # authorized_keys options; ignore comments and blank lines.

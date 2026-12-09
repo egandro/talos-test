@@ -51,7 +51,7 @@ runners:
         cpu_request = "100m"
         memory_request = "128Mi"
         memory_limit = "512Mi"
-        environment = ["GIT_SSL_CAINFO=/etc/gitlab-runner/certs/ca.crt"]
+        environment = ["GIT_SSL_CAINFO=/etc/gitlab-runner/certs/ca.crt", "REQUESTS_CA_BUNDLE=/etc/gitlab-runner/certs/ca.crt"]
         ${RUNNER_NODE_SELECTOR}
         ${RUNNER_NODE_TOLERATIONS}
         [[runners.kubernetes.volumes.secret]]

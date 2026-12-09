@@ -13,12 +13,12 @@ own metrics says *which tag* was asked for, so this adds that.
 
 ## What you get
 
-- Dashboard **GitLab Runner Tags** in Grafana (folder: General):
+- Dashboard **GitLab CI Runner Tags** in Grafana (folder: General). It says on top that it was created by Claude and that it is polled, not live, and shows the poll interval, the age of the data and roughly when the next update comes. "Runner tags" are a job's `tags:` (not git tags):
   - exporter status, pending jobs, unsupported-tag jobs, matching-runner-offline jobs, oldest pending job
   - pending jobs and oldest pending age over time, per tag set
   - table of pending jobs per tag set, with unsupported count
   - table of registered runners and their tags
-  - list of pending jobs, one row each (oldest first); click the job name to open it in GitLab in a new tab
+  - list of pending jobs, one row each (oldest first); click the job (or its pipeline) or the project to open it in GitLab in a new tab
   - GitLab's own `ci_pending_builds` and jobs dropped as stuck/timeout
 - Alerts (PrometheusRule `gitlab/gitlab-runner-tags`):
   - `GitLabJobTagsUnsupported`: unsupported tags pending for 5 min

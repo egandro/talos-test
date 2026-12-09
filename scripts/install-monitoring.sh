@@ -183,6 +183,9 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
   --values "$VALUES_FILE" \
   --wait --timeout 15m
 
+log "creating the ingress-nginx ServiceMonitor"
+kubectl apply -f "$root_dir/config/ingress-nginx-servicemonitor.yaml" >/dev/null
+
 if ((grafana_password_changed)); then
   log "restarting Grafana to apply the new admin password"
   kubectl -n "$MONITORING_NAMESPACE" rollout restart deployment/kube-prometheus-stack-grafana >/dev/null

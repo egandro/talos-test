@@ -193,6 +193,10 @@ talos_up() { # ip: installed node answering with the cluster credentials
   talosctl --talosconfig "$TALOSCONFIG" -e "$1" -n "$1" version >/dev/null 2>&1
 }
 
+installed_or_joined() { # ip name
+  talos_up "$1" || node_exists "$2"
+}
+
 maintenance_up() { # ip: fresh node waiting for a machine config
   talosctl version -n "$1" --insecure >/dev/null 2>&1
 }
@@ -252,7 +256,9 @@ cmd_create() {
   for name in "${todo[@]}"; do
     ip="$(vm_ip "$name")"
     log "waiting for $name to install"
-    wait_for 900 "$name Talos API" talos_up "$ip"
+    # The Talos API check from the host can fail even though the node installed and joined;
+    # a node that is already registered in Kubernetes counts as installed too.
+    wait_for 900 "$name Talos API or Kubernetes node" installed_or_joined "$ip" "$name"
     id="$(vm_id "$name")"
     pve_ssh qm set "$id" --ide2 none,media=cdrom --boot 'order=scsi0' >/dev/null
     log "waiting for $name to join Kubernetes"
