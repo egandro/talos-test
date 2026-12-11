@@ -214,6 +214,9 @@ The lab certificate comes from step-ca, so the root CA must be trusted on the ma
 `ak instance add <name> <url>`, `ak artifact push <repo> <file>`,
 `ak artifact pull <repo> <path>`, `ak setup auto`.
 
+Using `ak` day to day, starting the terminal UI (`ak tui`) and auditing the instance (audit log, downloads,
+access, drift): [ak-user-guide.md](ak-user-guide.md).
+
 ## Troubleshooting
 
 ```bash

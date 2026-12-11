@@ -5,6 +5,9 @@ set -Eeuo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/.." && pwd)"
 
+# A value passed by the caller (make cluster-use-gitlab-registry) wins over the env files.
+registry_flag_from_caller="${GITLAB_REGISTRY_ENABLED:-}"
+
 for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
   if [[ -f "$env_file" ]]; then
     set -a
@@ -13,6 +16,8 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
     set +a
   fi
 done
+
+[[ -z "$registry_flag_from_caller" ]] || GITLAB_REGISTRY_ENABLED="$registry_flag_from_caller"
 
 GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-gitlab}"
 GITLAB_DEPS_NAMESPACE="${GITLAB_DEPS_NAMESPACE:-gitlab-deps}"
@@ -97,11 +102,24 @@ garage_secret_key="$(kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-cre
 kubectl -n ingress-nginx annotate service/ingress-nginx-controller \
   metallb.io/allow-shared-ip=nginx --overwrite >/dev/null
 
+# Feature flag GITLAB_REGISTRY_ENABLED (env / .env): unset = off for a fresh install, and
+# kept on if the registry is already deployed; "true" deploys it; "false" turns it off.
+# 'make cluster-use-gitlab-registry' sets it to true.
+if [[ -z "${GITLAB_REGISTRY_ENABLED:-}" ]]; then
+  if kubectl -n "$GITLAB_NAMESPACE" get deployment/gitlab-registry >/dev/null 2>&1; then
+    GITLAB_REGISTRY_ENABLED=true
+  else
+    GITLAB_REGISTRY_ENABLED=false
+  fi
+fi
+
 check_dns() {
   command -v dig >/dev/null 2>&1 || { log "dig not found; skipping DNS preflight"; return 0; }
 
   local host missing=0
-  for host in "$GITLAB_HOST" "$REGISTRY_HOST"; do
+  local hosts=("$GITLAB_HOST")
+  [[ "$GITLAB_REGISTRY_ENABLED" == "true" ]] && hosts+=("$REGISTRY_HOST")
+  for host in "${hosts[@]}"; do
     if [[ "$(dig +short "@$VMBR1_DNSMASQ_IP" "$host" A | tail -n1)" != "$NGINX_IP" ]]; then
       missing=1
     fi
@@ -209,17 +227,6 @@ mkdir -p "$RENDERED_DIR"
 envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \${NGINX_IP} \${GITLAB_DEPS_NAMESPACE} \${GARAGE_NAMESPACE}" \
   < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
 
-# The container registry is NOT created by 'make gitlab'/'make all'. It is
-# enabled afterwards by 'make cluster-use-gitlab-registry' (which sets
-# GITLAB_REGISTRY_ENABLED=true). Once deployed it stays enabled on re-runs.
-if [[ -z "${GITLAB_REGISTRY_ENABLED:-}" ]]; then
-  if kubectl -n "$GITLAB_NAMESPACE" get deployment/gitlab-registry >/dev/null 2>&1; then
-    GITLAB_REGISTRY_ENABLED=true
-  else
-    GITLAB_REGISTRY_ENABLED=false
-  fi
-fi
-
 log "installing GitLab CE $GITLAB_CHART_VERSION (registry enabled: $GITLAB_REGISTRY_ENABLED)"
 helm repo add gitlab https://charts.gitlab.io --force-update >/dev/null
 helm repo update gitlab >/dev/null
@@ -228,6 +235,7 @@ helm upgrade --install gitlab gitlab/gitlab \
   --version "$GITLAB_CHART_VERSION" \
   --values "$VALUES_FILE" \
   --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
+  --set global.registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --timeout 40m
 
 # Not 'helm --wait': Deployments have a hard 10m progress deadline that
