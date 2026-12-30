@@ -43,7 +43,9 @@ make pivot            # install providers in Talos and pivot management
 make kind-delete      # remove kind after verifying the pivot
 ```
 
-See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details.
+See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
+[`docs/capi.md`](docs/capi.md) for CAPI worker failure/replacement behavior
+(`MachineHealthCheck`, scaling, pod rescheduling).
 
 The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), storage
 `TALOS_TEMPLATE_STORAGE` (shared), and pool `TALOS_TEMPLATE_POOL` (templates).
@@ -249,8 +251,9 @@ make pve2-local-test-remove  # remove nginx/PVC/disk + StorageClass + node
 ```
 
 See [`docs/pve-storage.md`](docs/pve-storage.md) for full details on the
-StorageClass parameters, tests, and uninstall, and [`docs/capmox.md`](docs/capmox.md)
-for CAPMOX CPU-type/template notes.
+StorageClass parameters, tests, and uninstall, [`docs/capmox.md`](docs/capmox.md)
+for CAPMOX CPU-type/template notes, and [`docs/ceph.md`](docs/ceph.md) for
+direct CephFS access from Kubernetes via ceph-csi.
 
 ## GitLab CE
 
