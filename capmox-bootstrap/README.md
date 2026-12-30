@@ -93,4 +93,4 @@ After the pivot the cluster is self-managed and the common Talos repo targets
   injected into Talos machine configs as a `TrustedRootsConfig`.
 - IPAM: `ProxmoxCluster.spec.ipv4Config` provides the default `net1` (lab) pool;
   a `GlobalInClusterIPPool` provides `net0` (NAT) with gateway metric 100.
-- Delete a workload cluster with `kubectl --kubeconfig cluster/kubeconfig -n default delete cluster talos-test`.
+- Delete a workload cluster with `kubectl --kubeconfig cluster/kubeconfig -n capi delete cluster talos-test`.

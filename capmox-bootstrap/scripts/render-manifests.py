@@ -52,6 +52,11 @@ kind: KubeletConfig
 extraArgs:
   cloud-provider: external"""
 
+flannel_patch = f"""apiVersion: v1alpha1
+kind: KubeFlannelCNIConfig
+extraArgs:
+  - --iface={e('CAPMOX_VIP_INTERFACE')}"""
+
 control_plane_patch = f"""machine:
   features:
     kubernetesTalosAPIAccess:
@@ -75,6 +80,7 @@ cluster:
 control_patches = [
     install_patch,
     control_plane_patch,
+    flannel_patch,
     kubelet_patch,
     trusted_roots_patch,
 ]

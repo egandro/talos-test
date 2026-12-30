@@ -182,6 +182,65 @@ Remove the stack with:
 
 `local-path-provisioner` is kept because GitLab will use it.
 
+## Proxmox CSI storage (`pve-storage`)
+
+Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
+and creates a StorageClass named `pve-storage` backed by Proxmox storage `shared`.
+After the cluster exists this only uses `cluster/kubeconfig` (no SSH to Proxmox):
+it reuses `PROXMOX_URL`/`PROXMOX_TOKEN`/`PROXMOX_SECRET` from `.env`, labels the
+nodes for the `lab` region (and CAPMOX Proxmox zones), and installs the chart.
+
+```bash
+make pve-storage       # install CSI plugin + pve-storage StorageClass
+make pve-storage-test  # deploy tiny nginx hello-world on a 1Gi pve-storage PVC
+```
+
+The test creates namespace `pve-storage-test` with a 1Gi PVC (`hello-data`), a
+small nginx deployment and a ClusterIP service. The file served is written by
+an init container to `/usr/share/nginx/html/index.html` on the PVC.
+
+Check it:
+
+```bash
+export KUBECONFIG="$PWD/cluster/kubeconfig"
+kubectl -n pve-storage-test get pvc,pods,svc
+kubectl -n pve-storage-test port-forward svc/pve-storage-test 8080:80
+# in another terminal:
+curl http://localhost:8080
+```
+
+A PVC on `pve-storage` becomes a disk image on the Proxmox `shared` storage,
+formatted and attached to the node's VM; anything written to the mount is stored
+there and persists across pod restarts. The StorageClass has
+`reclaimPolicy: Delete`, so deleting the PVC deletes the Proxmox disk.
+New volumes default to `storageFormat: qcow2`, `ssd: "true"` and `discard: "on"`
+(override with `PROXMOX_CSI_STORAGE_FORMAT`, `PROXMOX_CSI_SSD`,
+`PROXMOX_CSI_DISCARD`). Existing volumes keep their original format/settings.
+
+Remove the test and its volume:
+
+```bash
+make pve-storage-test-remove
+# equivalent:
+kubectl delete namespace pve-storage-test
+```
+
+Remove the CSI plugin and StorageClass (the Proxmox token/user is kept):
+
+```bash
+make pve-storage-remove
+```
+
+Settings are in `env.sample` (`PROXMOX_CSI_VERSION`, `PROXMOX_CSI_STORAGE`,
+`PROXMOX_CSI_STORAGE_CLASS`, `PROXMOX_CSI_TEST_PVC_SIZE`, ...).
+The existing CAPMOX API token has the CSI permissions for VMs in pool `capi` and
+storage `shared`; if you run it on an ISO cluster whose VMs are not in that pool,
+grant the CSI token `VM.Audit`/`VM.Config.Disk` on those VMs (or use a dedicated
+`kubernetes-csi@pve` token with the `CSI` role).
+
+See [`docs/pve-storage.md`](docs/pve-storage.md) for full details on the
+StorageClass parameters, test, and uninstall.
+
 ## GitLab CE
 
 GitLab CE is installed from the GitLab Helm chart with external PostgreSQL,

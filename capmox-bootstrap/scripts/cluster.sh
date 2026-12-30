@@ -17,6 +17,42 @@ ensure_state_dir
 kind_exists || die "kind cluster $BOOTSTRAP_CLUSTER_NAME does not exist; run bootstrap.sh first"
 [[ -f "$KIND_KUBECONFIG" ]] || die "missing $KIND_KUBECONFIG; run kind.sh create first"
 
+cluster_exists=false
+if kind_kubectl -n "$CAPMOX_NAMESPACE" get cluster "$CAPMOX_CLUSTER_NAME" >/dev/null 2>&1; then
+  cluster_exists=true
+  existing_available="$(kind_kubectl -n "$CAPMOX_NAMESPACE" get cluster "$CAPMOX_CLUSTER_NAME" \
+    -o jsonpath='{range .status.conditions[?(@.type=="Available")]}{.status}{end}' 2>/dev/null || true)"
+  if [[ "$existing_available" == "True" ]]; then
+    log "cluster $CAPMOX_CLUSTER_NAME is already Available; skipping manifest apply"
+    render_and_apply=false
+  fi
+
+  # Fail fast if the kind/CAPI state references Proxmox VMs that no longer exist
+  # (e.g. after a partial destroy): waiting for Available would never succeed.
+  if [[ "$existing_available" != "True" && -n "${PROXMOX_TOKEN:-}" && -n "${PROXMOX_SECRET:-}" ]]; then
+    mapfile -t expected_vmids < <(kind_kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -o json |
+      jq -r '.items[]? | .spec.virtualMachineID // empty' | sort -n)
+    if ((${#expected_vmids[@]} > 0)); then
+      api_url="${CAPMOX_PROXMOX_URL:-$PROXMOX_URL}"
+      live_json="$(curl -sk --max-time 10 \
+        -H "Authorization: PVEAPIToken=${PROXMOX_TOKEN}=${PROXMOX_SECRET}" \
+        "${api_url%/}/api2/json/cluster/resources?type=vm" 2>/dev/null || true)"
+      if [[ -n "$live_json" ]]; then
+        missing=()
+        for vmid in "${expected_vmids[@]}"; do
+          if ! jq -e --argjson id "$vmid" '.data[]? | select(.vmid == $id)' <<<"$live_json" >/dev/null; then
+            missing+=("$vmid")
+          fi
+        done
+        if ((${#missing[@]} > 0)); then
+          die "cluster $CAPMOX_CLUSTER_NAME has missing Proxmox VMs (${missing[*]}); run 'make destroy', 'make kind-delete', then 'make bootstrap' and retry"
+        fi
+      fi
+    fi
+  fi
+fi
+render_and_apply="${render_and_apply:-true}"
+
 factory_url="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
 if [[ -z "${CAPMOX_TALOS_SCHEMATIC:-}" ]]; then
   if is_true "${TALOS_QEMU_GUEST_AGENT:-true}"; then
@@ -34,17 +70,19 @@ if [[ -z "${CAPMOX_TALOS_SCHEMATIC:-}" ]]; then
 fi
 export CAPMOX_TALOS_SCHEMATIC
 
-log "fetching lab step-ca roots from ${STEPCA_URL}"
-curl -skf --max-time 20 "${STEPCA_URL%/}/roots.pem" -o "$STEPCA_ROOTS_FILE" ||
-  die "could not fetch ${STEPCA_URL%/}/roots.pem"
-[[ -s "$STEPCA_ROOTS_FILE" ]] || die "fetched empty CA roots from ${STEPCA_URL}"
-chmod 600 "$STEPCA_ROOTS_FILE"
+if [[ "$render_and_apply" == "true" ]]; then
+  log "fetching lab step-ca roots from ${STEPCA_URL}"
+  curl -skf --max-time 20 "${STEPCA_URL%/}/roots.pem" -o "$STEPCA_ROOTS_FILE" ||
+    die "could not fetch ${STEPCA_URL%/}/roots.pem"
+  [[ -s "$STEPCA_ROOTS_FILE" ]] || die "fetched empty CA roots from ${STEPCA_URL}"
+  chmod 600 "$STEPCA_ROOTS_FILE"
 
-log "rendering cluster manifest"
-python3 "$script_dir/render-manifests.py"
+  log "rendering cluster manifest"
+  python3 "$script_dir/render-manifests.py"
 
-log "applying cluster manifest to kind ($CAPMOX_NAMESPACE/$CAPMOX_CLUSTER_NAME)"
-kind_kubectl apply -f "$RENDERED_MANIFEST"
+  log "applying cluster manifest to kind ($CAPMOX_NAMESPACE/$CAPMOX_CLUSTER_NAME)"
+  kind_kubectl apply -f "$RENDERED_MANIFEST"
+fi
 
 deadline=$((SECONDS + CAPMOX_WAIT_TIMEOUT))
 log "waiting for Cluster $CAPMOX_CLUSTER_NAME to be Available (timeout ${CAPMOX_WAIT_TIMEOUT}s)"
