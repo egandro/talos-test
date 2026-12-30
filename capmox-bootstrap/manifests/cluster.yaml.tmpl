@@ -1,0 +1,200 @@
+---
+apiVersion: ipam.cluster.x-k8s.io/v1alpha2
+kind: GlobalInClusterIPPool
+metadata:
+  name: @@CAPMOX_NAT_POOL_NAME@@
+  annotations:
+    ipam.capmox.cluster.x-k8s.io/gateway-metric: "@@NAT_METRIC@@"
+spec:
+  addresses:
+    - "@@NAT_IP_RANGES@@"
+  prefix: @@NAT_PREFIX@@
+  gateway: @@NAT_GATEWAY@@
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: @@CLUSTER_NAME@@
+  namespace: @@NAMESPACE@@
+  labels:
+    cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+        - 10.244.0.0/16
+    services:
+      cidrBlocks:
+        - 10.96.0.0/12
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: ProxmoxCluster
+    name: @@CLUSTER_NAME@@
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: TalosControlPlane
+    name: @@CLUSTER_NAME@@-control-plane
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxCluster
+metadata:
+  name: @@CLUSTER_NAME@@
+  namespace: @@NAMESPACE@@
+  labels:
+    cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+spec:
+  controlPlaneEndpoint:
+    host: @@VIP@@
+    port: 6443
+  allowedNodes:
+@@ALLOWED_NODES@@
+  ipv4Config:
+    addresses:
+      - "@@LAB_IP_RANGES@@"
+    prefix: @@LAB_PREFIX@@
+    gateway: @@LAB_GATEWAY@@
+    metric: @@LAB_METRIC@@
+  dnsServers:
+    - @@NAT_DNS@@
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta1
+kind: TalosControlPlane
+metadata:
+  name: @@CLUSTER_NAME@@-control-plane
+  namespace: @@NAMESPACE@@
+spec:
+  version: @@KUBERNETES_VERSION@@
+  replicas: @@CONTROL_COUNT@@
+  machineTemplate:
+    spec:
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: @@CLUSTER_NAME@@-control-plane
+  controlPlaneConfig:
+    controlplane:
+      generateType: controlplane
+      talosVersion: @@TALOS_VERSION@@
+      strategicPatches:
+@@CONTROL_PLANE_STRATEGIC_PATCHES@@
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: @@CLUSTER_NAME@@-control-plane
+  namespace: @@NAMESPACE@@
+spec:
+  template:
+    spec:
+      sourceNode: @@SOURCENODE@@
+      templateID: @@TEMPLATE_VMID@@
+      format: qcow2
+      full: true
+      numSockets: 1
+      numCores: @@CONTROL_CORES@@
+      memoryMiB: @@CONTROL_MEMORY_MB@@
+      pool: @@CAPI_POOL@@
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: @@CONTROL_DISK_GB@@
+      network:
+        networkDevices:
+          - name: net0
+            bridge: @@BRIDGE_NAT@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_NAT_POOL_NAME@@
+          - name: net1
+            bridge: @@BRIDGE_LAB@@
+            model: virtio
+            defaultIPv4: true
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: @@CLUSTER_NAME@@-workers
+  namespace: @@NAMESPACE@@
+  labels:
+    cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+spec:
+  clusterName: @@CLUSTER_NAME@@
+  replicas: @@WORKER_COUNT@@
+  selector:
+    matchLabels: {}
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+        node-role.kubernetes.io/node: ""
+    spec:
+      clusterName: @@CLUSTER_NAME@@
+      version: @@KUBERNETES_VERSION@@
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: TalosConfigTemplate
+          name: @@CLUSTER_NAME@@-worker
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: @@CLUSTER_NAME@@-worker
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
+kind: TalosConfigTemplate
+metadata:
+  name: @@CLUSTER_NAME@@-worker
+  namespace: @@NAMESPACE@@
+spec:
+  template:
+    spec:
+      generateType: worker
+      talosVersion: @@TALOS_VERSION@@
+      strategicPatches:
+@@WORKER_STRATEGIC_PATCHES@@
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: @@CLUSTER_NAME@@-worker
+  namespace: @@NAMESPACE@@
+spec:
+  template:
+    spec:
+      sourceNode: @@SOURCENODE@@
+      templateID: @@TEMPLATE_VMID@@
+      format: qcow2
+      full: true
+      numSockets: 1
+      numCores: @@WORKER_CORES@@
+      memoryMiB: @@WORKER_MEMORY_MB@@
+      pool: @@CAPI_POOL@@
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: @@WORKER_DISK_GB@@
+      network:
+        networkDevices:
+          - name: net0
+            bridge: @@BRIDGE_NAT@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_NAT_POOL_NAME@@
+          - name: net1
+            bridge: @@BRIDGE_LAB@@
+            model: virtio
+            defaultIPv4: true
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true

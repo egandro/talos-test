@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: download url create stop destroy destroy-template info eject token lab-hosts cluster-lab-hosts all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
+.PHONY: bootstrap bootstrap-status pivot kind-delete download url create stop destroy destroy-template info eject token lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -22,6 +22,19 @@ all:
 	$(MAKE) gitlab-runner-airgap
 	$(MAKE) gitlab-runner-monitoring
 	$(MAKE) gitlab-runner-tags
+
+# CAPMOX bootstrap cluster (temporary kind cluster + clusterctl pivot).
+bootstrap:
+	./capmox-bootstrap/scripts/bootstrap.sh
+
+bootstrap-status:
+	./capmox-bootstrap/scripts/status.sh
+
+pivot:
+	./capmox-bootstrap/scripts/pivot.sh
+
+kind-delete:
+	./capmox-bootstrap/scripts/kind.sh delete
 
 # Provider-specific lifecycle targets. TALOS_PROVIDER in .env selects
 # iso (default) or capmox; scripts/<provider>/<action>.sh implements the action.
@@ -54,33 +67,6 @@ token:
 
 cluster:
 	./scripts/cluster.sh
-
-# Legacy ISO-oriented aliases.
-iso:
-	$(MAKE) download
-
-iso-url:
-	$(MAKE) url
-
-vms:
-	$(MAKE) create
-
-destroy-vms:
-	$(MAKE) destroy
-
-destroy-cluster:
-	./scripts/destroy.sh
-	rm -rf cluster
-
-rebuild:
-	$(MAKE) destroy-cluster
-	$(MAKE) cluster
-
-info-vms:
-	$(MAKE) info
-
-eject-isos:
-	$(MAKE) eject
 
 cert-manager:
 	./scripts/install-cert-manager.sh
@@ -250,6 +236,3 @@ gitlab-runner-airgap:
 
 lab-hosts:
 	./scripts/lab-hosts.sh
-
-cluster-lab-hosts:
-	$(MAKE) lab-hosts

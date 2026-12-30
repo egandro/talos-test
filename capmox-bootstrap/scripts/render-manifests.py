@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Render the CAPMOX cluster manifest from the environment and lab CA roots."""
+import os
+from pathlib import Path
+
+BOOTSTRAP_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BOOTSTRAP_DIR.parent
+TEMPLATE = BOOTSTRAP_DIR / "manifests" / "cluster.yaml.tmpl"
+OUT = Path(os.environ["RENDERED_MANIFEST"])
+STEPCA_ROOTS = Path(os.environ["STEPCA_ROOTS_FILE"])
+
+env = os.environ
+
+
+def e(key: str, default: str = "") -> str:
+    return env.get(key, default)
+
+
+def patch_block(patches: list[str]) -> str:
+    lines: list[str] = []
+    for patch in patches:
+        lines.append("        - |")
+        for line in patch.rstrip("\n").splitlines():
+            lines.append(("          " + line) if line else "")
+    return "\n".join(lines)
+
+
+allowed_nodes = [n for n in e("CAPMOX_ALLOWED_NODES").replace(",", " ").split() if n]
+if not allowed_nodes:
+    raise SystemExit("CAPMOX_ALLOWED_NODES is empty")
+allowed_nodes_yaml = "\n".join("    - " + node for node in allowed_nodes)
+
+ca_pem = STEPCA_ROOTS.read_text().strip()
+if not ca_pem:
+    raise SystemExit(f"empty CA roots file: {STEPCA_ROOTS}")
+
+install_patch = f"""apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+installer:
+  image: factory.talos.dev/metal-installer/{e('CAPMOX_TALOS_SCHEMATIC')}:{e('CAPMOX_TALOS_VERSION')}
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/sda"
+  wipe: false"""
+
+trusted_roots_patch = "apiVersion: v1alpha1\nkind: TrustedRootsConfig\nname: step-ca\ncertificates: |\n" + "\n".join(
+    "  " + line for line in ca_pem.splitlines()
+)
+
+kubelet_patch = """apiVersion: v1alpha1
+kind: KubeletConfig
+extraArgs:
+  cloud-provider: external"""
+
+control_plane_patch = f"""machine:
+  features:
+    kubernetesTalosAPIAccess:
+      enabled: true
+      allowedRoles:
+        - os:reader
+      allowedKubernetesNamespaces:
+        - kube-system
+  network:
+    interfaces:
+      - interface: {e('CAPMOX_VIP_INTERFACE')}
+        dhcp: false
+        vip:
+          ip: {e('CAPMOX_VIP')}
+cluster:
+  externalCloudProvider:
+    enabled: true
+    manifests:
+      - {e('TALOS_CCM_MANIFEST_URL')}"""
+
+control_patches = [
+    install_patch,
+    control_plane_patch,
+    kubelet_patch,
+    trusted_roots_patch,
+]
+worker_patches = [
+    install_patch,
+    kubelet_patch,
+    trusted_roots_patch,
+]
+
+replacements = {
+    "@@CAPMOX_NAT_POOL_NAME@@": e("CAPMOX_NAT_POOL_NAME"),
+    "@@NAT_IP_RANGES@@": e("CAPMOX_NAT_IP_RANGES"),
+    "@@NAT_PREFIX@@": e("CAPMOX_NAT_PREFIX"),
+    "@@NAT_GATEWAY@@": e("CAPMOX_NAT_GATEWAY"),
+    "@@NAT_METRIC@@": e("CAPMOX_NAT_METRIC"),
+    "@@NAT_DNS@@": e("CAPMOX_NAT_DNS"),
+    "@@LAB_IP_RANGES@@": e("CAPMOX_LAB_IP_RANGES"),
+    "@@LAB_PREFIX@@": e("CAPMOX_LAB_PREFIX"),
+    "@@LAB_GATEWAY@@": e("CAPMOX_LAB_GATEWAY"),
+    "@@LAB_METRIC@@": e("CAPMOX_LAB_METRIC"),
+    "@@CLUSTER_NAME@@": e("CAPMOX_CLUSTER_NAME"),
+    "@@NAMESPACE@@": e("CAPMOX_NAMESPACE"),
+    "@@VIP@@": e("CAPMOX_VIP"),
+    "@@ALLOWED_NODES@@": allowed_nodes_yaml,
+    "@@KUBERNETES_VERSION@@": e("CAPMOX_KUBERNETES_VERSION"),
+    "@@TALOS_VERSION@@": e("CAPMOX_TALOS_VERSION"),
+    "@@CONTROL_COUNT@@": e("CAPMOX_CONTROL_COUNT"),
+    "@@CONTROL_CORES@@": e("CAPMOX_CONTROL_CORES"),
+    "@@CONTROL_MEMORY_MB@@": e("CAPMOX_CONTROL_MEMORY_MB"),
+    "@@CONTROL_DISK_GB@@": e("CAPMOX_CONTROL_DISK_GB"),
+    "@@WORKER_COUNT@@": e("CAPMOX_WORKER_COUNT"),
+    "@@WORKER_CORES@@": e("CAPMOX_WORKER_CORES"),
+    "@@WORKER_MEMORY_MB@@": e("CAPMOX_WORKER_MEMORY_MB"),
+    "@@WORKER_DISK_GB@@": e("CAPMOX_WORKER_DISK_GB"),
+    "@@SOURCENODE@@": e("PROXMOX_SOURCENODE"),
+    "@@TEMPLATE_VMID@@": e("TEMPLATE_VMID"),
+    "@@CAPI_POOL@@": e("CAPMOX_CAPI_POOL", "capi"),
+    "@@BRIDGE_NAT@@": e("CAPMOX_BRIDGE_NAT"),
+    "@@BRIDGE_LAB@@": e("CAPMOX_BRIDGE_LAB"),
+    "@@CONTROL_PLANE_STRATEGIC_PATCHES@@": patch_block(control_patches),
+    "@@WORKER_STRATEGIC_PATCHES@@": patch_block(worker_patches),
+}
+
+text = TEMPLATE.read_text()
+for key, value in sorted(replacements.items()):
+    if key not in text:
+        raise SystemExit(f"manifest template is missing placeholder {key}")
+    text = text.replace(key, str(value))
+if "@@" in text:
+    raise SystemExit("unresolved placeholder remains in rendered manifest")
+
+OUT.parent.mkdir(parents=True, exist_ok=True)
+OUT.write_text(text)
+os.chmod(OUT, 0o600)
+print(OUT)

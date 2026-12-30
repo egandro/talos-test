@@ -34,6 +34,7 @@ CAPMOX_PVE_TOKEN="${CAPMOX_PVE_TOKEN:-capi}"
 CAPMOX_CAPI_POOL="${CAPMOX_CAPI_POOL:-capi}"
 TALOS_TEMPLATE_POOL="${TALOS_TEMPLATE_POOL:-templates}"
 TALOS_TEMPLATE_STORAGE="${TALOS_TEMPLATE_STORAGE:-${TALOS_VM_STORAGE:-shared}}"
+CAPMOX_BRIDGES="${CAPMOX_BRIDGES:-vmbr0 vmbr1}"
 PROXMOX_URL="${PROXMOX_URL:-https://${PVE_HOST}:8006}"
 PROXMOX_SOURCENODE="${PROXMOX_SOURCENODE:-${PVE_NODE:-${PVE_HOST%%.*}}}"
 TEMPLATE_VMID="${TALOS_TEMPLATE_VMID:-9000}"
@@ -95,6 +96,9 @@ acl /nodes "$CAPMOX_PVE_USER" CAPMOXAudit 1
 acl "/pool/$CAPMOX_CAPI_POOL" "$CAPMOX_PVE_USER" PVEVMAdmin 0
 acl "/pool/$TALOS_TEMPLATE_POOL" "$CAPMOX_PVE_USER" PVETemplateUser 0
 acl "/storage/$TALOS_TEMPLATE_STORAGE" "$CAPMOX_PVE_USER" PVEDatastoreAdmin 0
+for bridge in $CAPMOX_BRIDGES; do
+  acl "/sdn/zones/localnetwork/$bridge" "$CAPMOX_PVE_USER" PVESDNUser 0
+done
 
 log "creating Proxmox API token ${CAPMOX_PVE_USER}!${CAPMOX_PVE_TOKEN}"
 pve_ssh "pveum user token remove $q_user $q_token" >/dev/null 2>&1 || true

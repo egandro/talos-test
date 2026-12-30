@@ -1,0 +1,96 @@
+# CAPMOX bootstrap
+
+Creates a Talos Kubernetes cluster on Proxmox with Cluster API + CAPMOX, using a
+temporary `kind` bootstrap cluster, then pivots management into the Talos cluster
+and removes the kind cluster.
+
+## Layout
+
+- `env.example` — defaults and pinned tool/provider versions; override in the repo
+  root `.env` or `capmox-bootstrap/.env`
+- `.tools/` — locally downloaded `kind` and `clusterctl` (gitignored)
+- `.state/` — temporary kind kubeconfig, user-data, rendered manifest (gitignored)
+- `../cluster/kubeconfig`, `../cluster/talosconfig` — final workload cluster
+  credentials, same location as the ISO workflow (gitignored)
+
+## Prerequisites
+
+The Proxmox API token and template are prepared by the parent repo:
+
+```bash
+make token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
+make create    # downloads the NoCloud image if needed and creates template VMID 9000
+make info      # shows template/tags/image/pool info
+```
+
+### Base template
+
+- VMID: `TALOS_TEMPLATE_VMID` (default `9000`)
+- Name: `talos-nocloud-qemu-<TALOS_VERSION>` (e.g. `talos-nocloud-qemu-v1.15.0`)
+- Storage/pool: `shared` / `templates`
+- Built from the Talos Image Factory NoCloud image with `siderolabs/qemu-guest-agent`
+- Hardware: `virtio-scsi-single` qcow2 disk, `cpu host`, agent enabled, RNG, serial socket
+- Console: `serial0: socket` with default VGA (same behavior as the ISO VMs)
+- Tags: `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`)
+- No network devices baked in; CAPMOX defines them per machine template
+- Rebuild with `./scripts/capmox/create.sh --force` (in `talos-test`)
+- Remove template + downloaded image with `make destroy-template`
+
+Root `.env` must contain at least:
+
+```dotenv
+PROXMOX_URL=https://pve1.lab.home.arpa:8006
+PROXMOX_TOKEN=capmox@pve!capi
+PROXMOX_SECRET=...
+PROXMOX_SOURCENODE=pve1
+TEMPLATE_VMID=9000
+TALOS_VERSION=v1.15.0
+```
+
+## Run
+
+From the repository root (with `TALOS_PROVIDER=capmox` in `.env`):
+
+```bash
+# 1. Download kind/clusterctl into capmox-bootstrap/.tools and create the
+#    temporary kind cluster with CAPI/CAPMOX/Talos/IPAM providers installed.
+make bootstrap
+
+# 2. Apply the cluster manifests, wait for control plane + workers, and write
+#    cluster/kubeconfig and cluster/talosconfig.
+make cluster
+
+# Optional: inspect status while things come up.
+make bootstrap-status
+
+# 3. Install the same providers into the workload Talos cluster, pivot with
+#    clusterctl move, and verify the target controllers reconcile the cluster.
+make pivot
+
+# 4. After verifying the pivot, delete the temporary kind cluster.
+make kind-delete
+```
+
+Direct scripts remain available under `capmox-bootstrap/scripts/`.
+
+After the pivot the cluster is self-managed and the common Talos repo targets
+(`make cert-manager`, `make ingress`, `make monitoring`, ...) use
+`cluster/kubeconfig` and `cluster/talosconfig` as before.
+
+## Configuration notes
+
+- Provider, tool and version pins live in `capmox-bootstrap/env.example`
+  (`KIND_VERSION`, `CLUSTERCTL_VERSION`, `CAPI_VERSION`, `CAPMOX_VERSION`,
+  `CABPT_VERSION`, `CACPPT_VERSION`, `IPAM_VERSION`, ...).
+- CAPMOX writes static cloud-init network config from IPAM (it has no DHCP
+  option in `ProxmoxMachineTemplate`), so the cluster uses two static ranges:
+  - `net0` on `vmbr0`: `172.30.0.50-172.30.0.59/24`, gateway `172.30.0.1`, DNS `172.30.0.1`
+  - `net1` on `vmbr1`: `172.16.173.40-172.16.173.49/24`, gateway `172.16.173.1`, VIP `172.16.173.30`
+- The lab IP (`net1`) is CAPMOX's default network, so CAPI machine addresses and
+  the Talos endpoints use the reachable `172.16.173.x` address. The NAT network
+  (`net0`) supplies the lower-metric default route/DNS for internet access.
+- The lab step-ca root (`STEPCA_URL/roots.pem`) is fetched at render time and
+  injected into Talos machine configs as a `TrustedRootsConfig`.
+- IPAM: `ProxmoxCluster.spec.ipv4Config` provides the default `net1` (lab) pool;
+  a `GlobalInClusterIPPool` provides `net0` (NAT) with gateway metric 100.
+- Delete a workload cluster with `kubectl --kubeconfig cluster/kubeconfig -n default delete cluster talos-test`.

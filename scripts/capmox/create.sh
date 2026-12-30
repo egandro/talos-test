@@ -14,6 +14,7 @@ TEMPLATE_STORAGE="${TALOS_TEMPLATE_STORAGE:-${TALOS_VM_STORAGE:-shared}}"
 TEMPLATE_CORES="${TALOS_TEMPLATE_CORES:-2}"
 TEMPLATE_MEMORY="${TALOS_TEMPLATE_MEMORY_MB:-2048}"
 TEMPLATE_POOL="${TALOS_TEMPLATE_POOL:-templates}"
+TEMPLATE_TAGS="${TALOS_TEMPLATE_TAGS:-capi,talos,template,qemu}"
 IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/shared/talos-images}"
 
 force=false
@@ -83,6 +84,7 @@ image_path="$IMAGE_DIR/$image_name"
 q_vmid="$(printf '%q' "$TEMPLATE_VMID")"
 q_name="$(printf '%q' "$TEMPLATE_NAME")"
 q_storage="$(printf '%q' "$TEMPLATE_STORAGE")"
+q_tags="$(printf '%q' "$TEMPLATE_TAGS")"
 q_pool="$(printf '%q' "$TEMPLATE_POOL")"
 q_image="$(printf '%q' "$image_path")"
 q_image_dir="$(printf '%q' "$IMAGE_DIR")"
@@ -95,7 +97,7 @@ if pve_ssh "qm config $q_vmid >/dev/null 2>&1"; then
       die "could not destroy existing VM $TEMPLATE_VMID"
   else
     log "VM $TEMPLATE_VMID already exists (use --force to replace it)"
-    pve_ssh "qm config $q_vmid" | grep -E '^(name|template|scsihw|scsi0|memory|cores|agent):' || true
+    pve_ssh "qm config $q_vmid" | grep -E '^(name|template|scsihw|scsi0|memory|cores|agent|tags):' || true
     exit 0
   fi
 fi
@@ -122,7 +124,7 @@ pve_ssh "set -eu; mkdir -p $q_image_dir; rm -f $q_tmp_raw; xz -dc $q_image > $q_
   die "could not decompress $image_path"
 
 log "creating VM $TEMPLATE_VMID ($TEMPLATE_NAME)"
-pve_ssh "qm create $q_vmid --name $q_name --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 0 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket" ||
+pve_ssh "qm create $q_vmid --name $q_name --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 0 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
   die "could not create VM $TEMPLATE_VMID"
 
 log "importing disk into $TEMPLATE_STORAGE"
@@ -140,7 +142,7 @@ fi
 
 q_volume_opts="$(printf '%q' "${volume},discard=on,iothread=1,ssd=1")"
 log "attaching disk $volume"
-pve_ssh "qm set $q_vmid --scsihw virtio-scsi-single --scsi0 $q_volume_opts --boot order=scsi0 --rng0 source=/dev/urandom" ||
+pve_ssh "qm set $q_vmid --scsihw virtio-scsi-single --scsi0 $q_volume_opts --boot order=scsi0 --rng0 source=/dev/urandom --tags $q_tags" ||
   die "could not attach imported disk"
 
 cleanup_tmp
