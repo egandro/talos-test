@@ -23,3 +23,6 @@ sudo pacman -Syu talosctl
 ```bash
 talosctl version --client
 ```
+
+See [`talos.md`](talos.md) for accessing a specific node with `talosctl`. Talos
+has no SSH server.

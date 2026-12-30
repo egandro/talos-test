@@ -111,7 +111,9 @@ For workstation access, add the same lines to `/etc/hosts` (or point the
 workstation at the lab DNS `172.16.173.10`).
 
 Use `https://172.16.173.30:6443` or `https://talos-api.lab.home.arpa:6443`.
-Use the individual node IPs with `talosctl`, not the VIP.
+Use the individual node IPs with `talosctl`, not the VIP. See
+[`docs/talos.md`](docs/talos.md) for node access (no SSH; `talosctl -n <ip>`,
+`kubectl debug node/...`, Proxmox console).
 
 ## TLS
 
