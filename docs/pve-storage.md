@@ -130,6 +130,40 @@ The nodes need matching `topology.kubernetes.io/region` and
 `topology.kubernetes.io/zone` labels (`make pve-storage` sets them for CAPMOX
 clusters; check with `kubectl get nodes -L topology.kubernetes.io/region,topology.kubernetes.io/zone`).
 
+## Local-storage test on a pve2 node (`pve2-local-test`)
+
+Tests a node-local Proxmox storage (`local`) on `pve2` by spawning a dedicated
+CAPMOX node on `pve2`:
+
+```bash
+make pve2-local-test
+```
+
+What it creates:
+
+- a `MachineDeployment` / `ProxmoxMachineTemplate`
+  (`talos-test-pve2-local`) with `allowedNodes: [pve2]`, cloning template
+  `9000`, 8 cores, 4 GiB RAM, 32 GiB root disk
+- a Talos node labelled `pve2-local-test=true`,
+  `topology.kubernetes.io/region=lab`, `topology.kubernetes.io/zone=pve2`
+- StorageClass `pve2-local-storage` using Proxmox `local` storage with
+  `allowedTopologies` pinned to zone `pve2` (qcow2, ssd, discard, ext4)
+- namespace `pve2-local-test` with a 1Gi PVC and a pinned hello-world nginx
+
+The script only talks to the Kubernetes API (kubectl); no SSH to Proxmox is
+needed. The CAPMOX/CSI token needs `PVEDatastoreAdmin` on `local` (handled by
+`make token` / `CAPMOX_DATASTORES`, and already applied on the lab cluster).
+
+Remove everything (nginx, PVC/PV + local Proxmox disk, StorageClass, and the
+spawned node/VM):
+
+```bash
+make pve2-local-test-remove
+```
+
+The node's CPU type comes from the cloned VM template (CAPMOX has no CPU-type
+field); see [`capmox.md`](capmox.md#cpu-type-for-spawned-nodes).
+
 ## Uninstall
 
 ```bash

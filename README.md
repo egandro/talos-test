@@ -238,8 +238,17 @@ storage `shared`; if you run it on an ISO cluster whose VMs are not in that pool
 grant the CSI token `VM.Audit`/`VM.Config.Disk` on those VMs (or use a dedicated
 `kubernetes-csi@pve` token with the `CSI` role).
 
+Local-storage test (spawns a node on `pve2`, pins a `local` StorageClass and
+nginx to `pve2`, removes both on teardown):
+
+```bash
+make pve2-local-test         # spawn node + StorageClass + nginx test
+make pve2-local-test-remove  # remove nginx/PVC/disk + StorageClass + node
+```
+
 See [`docs/pve-storage.md`](docs/pve-storage.md) for full details on the
-StorageClass parameters, test, and uninstall.
+StorageClass parameters, tests, and uninstall, and [`docs/capmox.md`](docs/capmox.md)
+for CAPMOX CPU-type/template notes.
 
 ## GitLab CE
 

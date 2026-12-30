@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status pivot kind-delete download url create stop destroy destroy-template info eject token lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove
+.PHONY: bootstrap bootstrap-status pivot kind-delete download url create stop destroy destroy-template info eject token lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -79,6 +79,12 @@ pve-storage-test:
 
 pve-storage-test-remove:
 	./scripts/install-pve-storage-test.sh --uninstall
+
+pve2-local-test:
+	./scripts/install-pve2-local-test.sh
+
+pve2-local-test-remove:
+	./scripts/install-pve2-local-test.sh --uninstall
 
 cert-manager:
 	./scripts/install-cert-manager.sh
