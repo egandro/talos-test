@@ -87,6 +87,10 @@ Cluster-specific addresses:
 The API VIP and MetalLB IPs float on `vmbr1` (`ens19`). Talos's built-in
 Flannel CNI is used automatically; no extra CNI install is needed.
 
+See [`docs/metallb.md`](docs/metallb.md) for separate `internal-network`
+(`vmbr3`) and `external-network` (`vmbr4`) MetalLB VIP classes on dedicated
+CAPMOX nodes.
+
 ### DNS
 
 The lab dnsmasq serves static records from
