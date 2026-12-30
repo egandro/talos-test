@@ -1,6 +1,7 @@
 # Talos test cluster
 
-Scripts for a Talos Kubernetes cluster on the Proxmox test lab.
+Scripts for a Talos Kubernetes cluster (ISO provider) and a CAPMOX base VM
+template (CAPMOX provider) on the Proxmox test lab.
 
 ## Setup
 
@@ -8,12 +9,38 @@ Copy `env.sample` to `.env` and adjust it.
 
 ## Workflow
 
+Set the provider in `.env` (`TALOS_PROVIDER=iso` or `TALOS_PROVIDER=capmox`);
+the lifecycle targets are the same for both:
+
 ```bash
-make iso       # download the Talos ISO into the shared storage
-make vms       # create talos-control0/1 and talos-node0/1/2
-make cluster   # install Talos, bootstrap Kubernetes, configure MetalLB
-make info-vms  # show each VM and its vmbr1 IP
-make eject-isos # detach the Talos ISO from all VMs (also done by make cluster)
+make download   # iso: download the Talos ISO; capmox: download the NoCloud raw image
+make create     # iso: create talos-control0/1 and talos-node0/1/2; capmox: create the VM template
+make cluster    # iso: install Talos, bootstrap Kubernetes, configure MetalLB
+make info       # show provider resources (VMs/IPs or template/image)
+make stop       # stop provider VMs
+make destroy    # destroy provider VMs (capmox: not the base template)
+make destroy-template  # capmox: remove the template and downloaded image
+make token      # capmox: create the Proxmox API user/token in .env
+make eject      # iso: detach the Talos ISO from all VMs (also done by make cluster)
+```
+
+The older ISO targets (`make iso`, `make vms`, `make info-vms`, `make eject-isos`,
+`make destroy-vms`, `make destroy-cluster`, `make rebuild`) remain as aliases.
+
+CAPMOX workflow (base template only):
+
+```bash
+# .env: TALOS_PROVIDER=capmox
+make download       # Talos NoCloud image -> shared storage
+make create         # import disk and create Proxmox template
+make token          # create capmox@pve API token and ACLs, write credentials to .env
+make info
+```
+
+The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), storage
+`TALOS_TEMPLATE_STORAGE` (shared), and pool `TALOS_TEMPLATE_POOL` (templates).
+
+```bash
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make ingress       # install ingress-nginx
 make nginx-demo    # deploy a demo site with a step-ca cert
@@ -27,7 +54,7 @@ make garage-token  # print the Garage web admin token
 make gitlab        # install GitLab CE and its container registry
 ```
 
-`make destroy-vms` removes all `talos-*` VMs unconditionally.
+`make destroy` removes all `talos-*` VMs unconditionally (ISO provider).
 `make destroy-cluster` also removes `cluster/` (Talos secrets and kubeconfig).
 `make rebuild` runs `destroy-cluster` followed by `cluster`.
 `make cluster` ejects the Talos ISOs once the nodes are installed to disk.
@@ -180,7 +207,7 @@ CoreDNS. The nodes get their DNS server from DHCP (`172.30.0.1`), and that serve
 failed with `lookup ... on 127.0.0.53:53: no such host`, even though pods resolve the names (CoreDNS
 forwards to the lab dnsmasq). The GitLab registry had the same problem.
 
-`make cluster-lab-hosts` is the workaround: it adds Talos `machine.network.extraHostEntries`
+`make lab-hosts` (old alias: `make cluster-lab-hosts`) is the workaround: it adds Talos `machine.network.extraHostEntries`
 (the node's `/etc/hosts`) on all nodes, no reboot, mapping `NGINX_IP` to the GitLab, registry and
 Artifact Keeper host names. `make cluster-use-gitlab-registry` and `make cluster-use-ak-registry` run it
 itself. Notes:
@@ -190,7 +217,7 @@ itself. Notes:
   up duplicates; they are harmless). More names go in `.env`: `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"`
   (names for `NGINX_IP`) and `LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 x y"`
   (other IPs), see `env.sample`.
-- `./scripts/cluster-lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
+- `./scripts/lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
 - The proper fix is a DNS server for the nodes that knows the lab names (for example the lab
   dnsmasq on `172.16.173.10`, which also forwards public names) set in the machine config
   (`machine.network.nameservers`) or handed out by DHCP.
@@ -209,7 +236,7 @@ in and out, and `make cluster-use-ak-registry` makes the cluster pull images fro
 
 ## Node groups and extra runners
 
-Optional groups of extra worker nodes, managed by `scripts/nodegroup.sh`. They
+Optional groups of extra worker nodes, managed by `scripts/iso/nodegroup.sh`. They
 are created by `make all` (the `gitlab-runner-fastlane` and `gitlab-runner-airgap`
 targets create the VMs if none exist), or by hand with the commands below. Each group has its own VMs, a
 label and a taint, so only pods that select the label and tolerate the taint run
@@ -243,7 +270,7 @@ untagged jobs, the default one included (`tags: [default]`); this is deliberate,
 so a job without tags stays pending instead of running on the default runner. Without nodes in the group such jobs stay pending until
 `make <group>-create`. The runners show up in the existing GitLab Runner
 Grafana dashboard's `job` dropdown, so they need no monitoring target of their
-own. `make destroy-vms` also removes the group VMs. After `make rebuild` run
+own. `make destroy` also removes the group VMs. After `make rebuild` run
 `make <group>-create` again. Uninstalling a runner
 (`./scripts/install-gitlab-runner.sh <flavor> --uninstall`) also removes its
 entry in GitLab.

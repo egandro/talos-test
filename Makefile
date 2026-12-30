@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: cluster-lab-hosts all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
+.PHONY: download url create stop destroy destroy-template info eject token lab-hosts cluster-lab-hosts all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -23,20 +23,53 @@ all:
 	$(MAKE) gitlab-runner-monitoring
 	$(MAKE) gitlab-runner-tags
 
+# Provider-specific lifecycle targets. TALOS_PROVIDER in .env selects
+# iso (default) or capmox; scripts/<provider>/<action>.sh implements the action.
+download:
+	./scripts/download.sh
+
+url:
+	./scripts/download.sh --url-only
+
+create:
+	./scripts/create.sh
+
+stop:
+	./scripts/stop.sh
+
+destroy:
+	./scripts/destroy.sh
+
+destroy-template:
+	./scripts/destroy-template.sh
+
+info:
+	./scripts/info.sh
+
+eject:
+	./scripts/eject.sh
+
+token:
+	./scripts/token.sh
+
+cluster:
+	./scripts/cluster.sh
+
+# Legacy ISO-oriented aliases.
 iso:
-	./scripts/install-talos-iso.sh
+	$(MAKE) download
 
 iso-url:
-	./scripts/install-talos-iso.sh --url-only
+	$(MAKE) url
 
 vms:
-	./scripts/create-talos-vms.sh
+	$(MAKE) create
 
 destroy-vms:
-	./scripts/destroy-talos-vms.sh
+	$(MAKE) destroy
 
 destroy-cluster:
-	./scripts/destroy-talos-vms.sh
+	./scripts/destroy.sh
 	rm -rf cluster
 
 rebuild:
@@ -44,13 +77,10 @@ rebuild:
 	$(MAKE) cluster
 
 info-vms:
-	./scripts/info-talos-vms.sh
+	$(MAKE) info
 
 eject-isos:
-	./scripts/eject-talos-isos.sh
-
-cluster:
-	./scripts/create-talos-cluster.sh
+	$(MAKE) eject
 
 cert-manager:
 	./scripts/install-cert-manager.sh
@@ -218,5 +248,8 @@ gitlab-runner-fastlane:
 gitlab-runner-airgap:
 	./scripts/install-gitlab-runner.sh airgap
 
+lab-hosts:
+	./scripts/lab-hosts.sh
+
 cluster-lab-hosts:
-	./scripts/cluster-lab-hosts.sh
+	$(MAKE) lab-hosts

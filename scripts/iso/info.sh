@@ -3,16 +3,8 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-for env_file in "$root_dir/env.sample" "$root_dir/.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=../lib.sh
+. "$script_dir/../lib.sh"
 
 PVE_HOST="${PVE_HOST:-pve1.lab.home.arpa}"
 PVE_ROOT_USER="${PVE_ROOT_USER:-root}"

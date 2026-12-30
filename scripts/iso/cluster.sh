@@ -3,19 +3,12 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=../lib.sh
+. "$script_dir/../lib.sh"
+root_dir="$ROOT_DIR"
 
 FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
-TALOS_VERSION="${TALOS_VERSION:-v1.14.7}"
+TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
 CLUSTER_NAME="${TALOS_CLUSTER_NAME:-talos-test}"
 VIP="${TALOS_VIP:-172.16.173.30}"
@@ -55,7 +48,7 @@ if [[ -f "$KUBECONFIG_FILE" ]] &&
   ready_nodes="$(KUBECONFIG="$KUBECONFIG_FILE" kubectl get nodes --no-headers | awk '$2 == "Ready"' | wc -l)"
   if ((total_nodes >= expected_nodes && ready_nodes >= expected_nodes)); then
     log "cluster is already healthy; use 'make rebuild' to recreate it"
-    "$script_dir/eject-talos-isos.sh"
+    "$script_dir/eject.sh"
     exit 0
   fi
 fi
@@ -79,13 +72,13 @@ refresh_ips() {
   while read -r name ip; do
     [[ -n "${name:-}" ]] || continue
     VM_IP["$name"]="$ip"
-  done < <("$script_dir/info-talos-vms.sh" --raw)
+  done < <("$script_dir/info.sh" --raw)
 }
 
 # --- VMs and their vmbr1 addresses -------------------------------------------
 
 log "ensuring VMs exist"
-"$script_dir/create-talos-vms.sh"
+"$script_dir/create.sh"
 
 log "waiting for vmbr1 addresses"
 deadline=$((SECONDS + 600))
@@ -248,7 +241,7 @@ done
 
 # Talos is installed to disk now, so the ISO is no longer needed.
 log "ejecting Talos ISOs"
-"$script_dir/eject-talos-isos.sh"
+"$script_dir/eject.sh"
 
 # --- Bootstrap ----------------------------------------------------------------
 

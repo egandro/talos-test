@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Give every Talos node hosts entries for the lab ingress names (GitLab, its registry, Artifact Keeper).
 #
-#   cluster-lab-hosts.sh              add the entries on all nodes (no reboot)
-#   cluster-lab-hosts.sh --uninstall  remove them again
+#   lab-hosts.sh              add the entries on all nodes (no reboot)
+#   lab-hosts.sh --uninstall  remove them again
 #
 # Why: image pulls are done by the node's container runtime, which uses the node's own DNS
 # (DHCP gives the nodes 172.30.0.1), not CoreDNS. That server does not know the lab names, so
@@ -14,16 +14,9 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=../lib.sh
+. "$script_dir/../lib.sh"
+root_dir="$ROOT_DIR"
 
 LAB_DOMAIN="${LAB_DOMAIN:-lab.home.arpa}"
 NGINX_IP="${NGINX_IP:-172.16.173.222}"

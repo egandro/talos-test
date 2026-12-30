@@ -4,20 +4,11 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-# Load defaults from env.sample, then user overrides from .env.
-for env_file in "$root_dir/env.sample" "$root_dir/.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=../lib.sh
+. "$script_dir/../lib.sh"
 
 FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
-TALOS_VERSION="${TALOS_VERSION:-v1.14.7}"
+TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
 PVE_HOST="${PVE_HOST:-pve1.lab.home.arpa}"
 PVE_ROOT_USER="${PVE_ROOT_USER:-root}"
