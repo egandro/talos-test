@@ -19,7 +19,7 @@ The Proxmox API token and template are prepared by the parent repo:
 
 ```bash
 make token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
-make create    # downloads the NoCloud image if needed and creates template VMID 9000
+make create-template  # downloads the NoCloud image if needed and creates template VMID 9000
 make info      # shows template/tags/image/pool info
 ```
 
@@ -33,7 +33,7 @@ make info      # shows template/tags/image/pool info
 - Console: `serial0: socket` with default VGA (same behavior as the ISO VMs)
 - Tags: `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`)
 - No network devices baked in; CAPMOX defines them per machine template
-- Rebuild with `./scripts/capmox/create.sh --force` (in `talos-test`)
+- Rebuild with `make create-template` / `./scripts/capmox/create-template.sh --force` (in `talos-test`)
 - Remove template + downloaded image with `make destroy-template`
 
 Root `.env` must contain at least:

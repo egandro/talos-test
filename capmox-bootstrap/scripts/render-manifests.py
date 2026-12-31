@@ -57,14 +57,18 @@ kind: KubeFlannelCNIConfig
 extraArgs:
   - --iface={e('CAPMOX_VIP_INTERFACE')}"""
 
-control_plane_patch = f"""machine:
+talos_api_access_patch = """machine:
   features:
     kubernetesTalosAPIAccess:
       enabled: true
       allowedRoles:
         - os:reader
+        - os:admin
       allowedKubernetesNamespaces:
         - kube-system
+        - system-upgrade"""
+
+control_plane_patch = f"""machine:
   network:
     interfaces:
       - interface: {e('CAPMOX_VIP_INTERFACE')}
@@ -79,6 +83,7 @@ cluster:
 
 control_patches = [
     install_patch,
+    talos_api_access_patch,
     control_plane_patch,
     flannel_patch,
     kubelet_patch,
@@ -86,6 +91,7 @@ control_patches = [
 ]
 worker_patches = [
     install_patch,
+    talos_api_access_patch,
     kubelet_patch,
     trusted_roots_patch,
 ]

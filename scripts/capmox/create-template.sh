@@ -124,7 +124,7 @@ pve_ssh "set -eu; mkdir -p $q_image_dir; rm -f $q_tmp_raw; xz -dc $q_image > $q_
   die "could not decompress $image_path"
 
 log "creating VM $TEMPLATE_VMID ($TEMPLATE_NAME)"
-pve_ssh "qm create $q_vmid --name $q_name --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 0 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
+pve_ssh "qm create $q_vmid --name $q_name --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 1 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
   die "could not create VM $TEMPLATE_VMID"
 
 log "importing disk into $TEMPLATE_STORAGE"

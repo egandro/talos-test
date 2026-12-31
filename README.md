@@ -7,41 +7,43 @@ template (CAPMOX provider) on the Proxmox test lab.
 
 Copy `env.sample` to `.env` and adjust it.
 
-## Workflow
+## ISO workflow
 
-Set the provider in `.env` (`TALOS_PROVIDER=iso` or `TALOS_PROVIDER=capmox`);
-the lifecycle targets are the same for both:
+Set `TALOS_PROVIDER=iso` in `.env`:
 
 ```bash
-make download   # optional: iso: Talos ISO; capmox: NoCloud raw image (create auto-downloads)
-make create     # iso: create talos-control0/1 and talos-node0/1/2; capmox: create the VM template
-make cluster    # iso: install Talos, bootstrap Kubernetes, configure MetalLB
-make info       # show provider resources (VMs/IPs or template/image)
-make stop       # stop provider VMs
-make destroy    # destroy provider VMs (capmox: not the base template)
-make destroy-template  # capmox: remove the template and downloaded image
-make token      # capmox: create the Proxmox API user/token in .env
-make eject      # iso: detach the Talos ISO from all VMs (also done by make cluster)
+make download   # optional: download the Talos ISO
+make create     # create talos-control0/1 and talos-node0/1/2 VMs
+make cluster    # install Talos, bootstrap Kubernetes, configure MetalLB (ejects ISOs)
+make info       # show provider resources (VMs/IPs)
+make stop       # stop VMs
+make destroy    # destroy VMs
+make eject      # detach the Talos ISO from all VMs
 ```
 
-CAPMOX template workflow:
+`make destroy` removes all `talos-*` VMs. Remove `cluster/` manually to clear
+generated Talos secrets and kubeconfig.
+
+## CAPMOX workflow
+
+Set `TALOS_PROVIDER=capmox` in `.env`:
 
 ```bash
-# .env: TALOS_PROVIDER=capmox
-make create         # import disk and create Proxmox template (downloads image if needed)
-make token          # create capmox@pve API token and ACLs, write credentials to .env
-make info
-```
+make token            # create capmox@pve API token and ACLs, write credentials to .env
+make create-template  # import Talos NoCloud image (not ISO) as disk, create Proxmox template VMID 9000
+make info             # show template/image info
 
-CAPMOX cluster bootstrap (temporary kind + clusterctl pivot):
-
-```bash
+# bootstrap the workload cluster with a temporary kind cluster
 make bootstrap        # create kind cluster and install CAPMOX/Talos CAPI providers
 make cluster          # apply manifests, wait for the workload cluster, save kubeconfig/talosconfig
 make bootstrap-status # optional status
 make pivot            # install providers in Talos and pivot management
 make kind-delete      # remove kind after verifying the pivot
 ```
+
+`make destroy` destroys CAPMOX VMs but not the base template; remove the
+template and downloaded image with `make destroy-template`. `make stop`/`make
+info` are available for CAPMOX VMs too.
 
 See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
 [`docs/capi.md`](docs/capi.md) for CAPI worker failure/replacement behavior
@@ -68,10 +70,7 @@ make garage-token  # print the Garage web admin token
 make gitlab        # install GitLab CE and its container registry
 ```
 
-`make destroy` removes all `talos-*` VMs unconditionally (ISO provider).
-Remove `cluster/` manually to clear generated Talos secrets and kubeconfig.
-`make cluster` ejects the Talos ISOs once the nodes are installed to disk.
-`make cluster` exits early if the cluster is already healthy (after ejecting any leftover ISOs).
+`make cluster` exits early if the cluster is already healthy.
 
 ## Network
 
@@ -90,6 +89,20 @@ Flannel CNI is used automatically; no extra CNI install is needed.
 See [`docs/metallb.md`](docs/metallb.md) for separate `internal-network`
 (`vmbr3`) and `external-network` (`vmbr4`) MetalLB VIP classes on dedicated
 CAPMOX nodes.
+
+## Cluster upgrades (tuppr)
+
+```bash
+make tuppr       # install the tuppr controller in system-upgrade
+make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
+make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
+make tuppr-remove
+```
+
+Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
+every node; new CAPMOX clusters get it automatically. See
+[`docs/tuppr.md`](docs/tuppr.md) for prerequisites (including existing-cluster
+machine-config patching), watching rollouts, and versioning notes.
 
 ### DNS
 
