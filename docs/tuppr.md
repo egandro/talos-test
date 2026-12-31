@@ -99,7 +99,7 @@ Note: this upgrades existing nodes only. New nodes still clone template `9000`
 with its old Talos image; rebuild it for future nodes with:
 
 ```bash
-./scripts/capmox/create-template.sh --version <target> --force
+make create-template TALOS_VERSION=<target> FORCE=1
 ```
 
 and bump the bootstrap Talos version in the cluster manifests for new clusters.
@@ -124,18 +124,23 @@ A `KubernetesUpgrade` and a `TalosUpgrade` never run concurrently; whichever
 starts first runs to completion and the other waits in `Pending`.
 
 This upgrades existing nodes only. New nodes take their Kubernetes version from
-the CAPI `MachineDeployment`/`TalosControlPlane` version; set it for future and
-replacement nodes with:
+the CAPI `MachineDeployment`/`TalosControlPlane` version. Run the in-place
+upgrade first and wait for completion, then set the CAPI version for future and
+replacement nodes:
 
 ```bash
-make bootstrap-k8s VERSION=v1.38.0
+make tuppr-k8s TUPPR_KUBERNETES_VERSION=v1.38.0
+make tuppr-status   # wait until Completed, all kubelets v1.38.0
+make set-capi-k8s-version CAPI_KUBERNETES_VERSION=v1.38.0
 ```
 
-That patches those CAPI objects with `OnDelete` rollout strategy: existing nodes
-are not recreated, while newly created or replacement nodes bootstrap at the new
-version. Run it before `make tuppr-k8s` so nodes created during the upgrade
-already start at the new version. For new clusters, set the bootstrap Kubernetes
-version in `.env`/manifests instead.
+Running `set-capi-k8s-version` after the upgrade avoids a replacement node
+booting a newer kubelet than the still-old kube-apiserver during the rollout.
+It patches those CAPI objects with `OnDelete` rollout strategy: existing nodes
+are not recreated, while newly created or replacement nodes start at the new
+version. If a node was replaced during the first `tuppr-k8s` run and is still on
+the old kubelet, run `tuppr-k8s` again to catch it. For new clusters, set the
+bootstrap Kubernetes version in `.env`/manifests instead.
 
 ## Uninstall
 

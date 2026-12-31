@@ -3,7 +3,7 @@
 #
 #   update-cluster.sh --k8s   # KubernetesUpgrade (TUPPR_KUBERNETES_VERSION)
 #   update-cluster.sh --talos # TalosUpgrade (TUPPR_TALOS_VERSION)
-#   update-cluster.sh --bootstrap-k8s <version> # CAPI node version for future nodes
+#   update-cluster.sh --capi-k8s-version <version> # CAPI desired k8s version for future nodes
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,19 +34,18 @@ kind=
 case "${1:-}" in
   --k8s|--kubernetes|k8s|kubernetes) kind=kubernetes ;;
   --talos|talos) kind=talos ;;
-  --bootstrap-k8s|bootstrap-k8s) kind=bootstrap-k8s ;;
+  --capi-k8s-version|capi-k8s-version) kind=capi-k8s-version ;;
   -h|--help)
     cat <<EOF
-Usage: $(basename "$0") --k8s|--talos|--bootstrap-k8s <version>
+Usage: $(basename "$0") --k8s|--talos|--capi-k8s-version <version>
 
-  --k8s          KubernetesUpgrade 'kubernetes' to TUPPR_KUBERNETES_VERSION
-  --talos        TalosUpgrade 'cluster' to TUPPR_TALOS_VERSION
-  --bootstrap-k8s <version>
-                 Patch CAPI MachineDeployment/TalosControlPlane versions with
-                 OnDelete rollout strategy so future/replacement nodes bootstrap
-                 with <version> without rolling existing nodes.
-                 Falls back to VERSION / BOOTSTRAP_KUBERNETES_VERSION /
-                 TALOS_K8S_VERSION.
+  --k8s                  KubernetesUpgrade 'kubernetes' to TUPPR_KUBERNETES_VERSION
+  --talos                TalosUpgrade 'cluster' to TUPPR_TALOS_VERSION
+  --capi-k8s-version <version>
+                         Patch CAPI MachineDeployment/TalosControlPlane versions with
+                         OnDelete rollout strategy so future/replacement nodes start
+                         with <version> without rolling existing nodes.
+                         Falls back to CAPI_KUBERNETES_VERSION / TALOS_K8S_VERSION.
 
 Versions are exact targets (a leading 'v' is added if missing). Tuppr does not
 enforce Talos's sequential minor-version upgrade path; choose valid targets.
@@ -55,7 +54,7 @@ Watch:
 EOF
     exit 0
     ;;
-  *) echo "error: unknown argument: $1 (use --k8s, --talos or --bootstrap-k8s)" >&2; exit 1 ;;
+  *) echo "error: unknown argument: $1 (use --k8s, --talos or --capi-k8s-version)" >&2; exit 1 ;;
 esac
 
 log() { printf '==> %s\n' "$*"; }
@@ -72,11 +71,10 @@ ensure_capi_stable() {
     .items[]? |
     .metadata.name as $n |
     (.status.conditions // []) as $c |
-    ([$c[] | select(.type == "RollingOut") | .status] | first // "False") as $rolling |
     ([$c[] | select(.type == "ScalingUp") | .status] | first // "False") as $up |
     ([$c[] | select(.type == "ScalingDown") | .status] | first // "False") as $down |
-    select($rolling == "True" or $up == "True" or $down == "True") |
-    "MachineDeployment \($n): RollingOut=\($rolling) ScalingUp=\($up) ScalingDown=\($down)"
+    select($up == "True" or $down == "True") |
+    "MachineDeployment \($n): ScalingUp=\($up) ScalingDown=\($down)"
   ' 2>/dev/null || true)"
   reasons+=$'\n'"$(kubectl -n "$ns" get machines -o json 2>/dev/null | jq -r '
     .items[]? |
@@ -102,8 +100,8 @@ command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-if [[ "$kind" == bootstrap-k8s ]]; then
-  version="${2:-${VERSION:-${BOOTSTRAP_KUBERNETES_VERSION:-${TALOS_K8S_VERSION:-1.37.1}}}}"
+if [[ "$kind" == capi-k8s-version ]]; then
+  version="${2:-${CAPI_KUBERNETES_VERSION:-${TALOS_K8S_VERSION:-1.37.1}}}"
   [[ "$version" == v* ]] || version="v$version"
   ns="${CAPMOX_NAMESPACE:-capi}"
 
@@ -174,9 +172,9 @@ EOF
   echo "Watch: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE get kubernetesupgrade kubernetes -w"
   echo "Detail: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE describe kubernetesupgrade kubernetes"
   echo
-  echo "NOTE: KubernetesUpgrade upgrades existing nodes in place. To make future/replacement"
-  echo "nodes start at $version without rolling existing nodes, run:"
-  echo "  make bootstrap-k8s VERSION=$version"
+  echo "NOTE: KubernetesUpgrade upgrades existing nodes in place. After it completes,"
+  echo "set the version for future/replacement nodes (no rollout) with:"
+  echo "  make set-capi-k8s-version CAPI_KUBERNETES_VERSION=$version"
 else
   existing_phase="$(kubectl -n "$TUPPR_NAMESPACE" get talosupgrade cluster -o jsonpath='{.status.phase}' 2>/dev/null || true)"
   if [[ "$existing_phase" == "Failed" ]]; then

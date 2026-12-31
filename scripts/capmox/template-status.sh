@@ -6,6 +6,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../lib.sh
 . "$script_dir/../lib.sh"
 
+CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 TEMPLATE_VMID="${TALOS_TEMPLATE_VMID:-9000}"
 TEMPLATE_POOL="${TALOS_TEMPLATE_POOL:-templates}"
 CAPMOX_CAPI_POOL="${CAPMOX_CAPI_POOL:-capi}"
@@ -15,8 +16,8 @@ q_vmid="$(printf '%q' "$TEMPLATE_VMID")"
 q_image_dir="$(printf '%q' "$IMAGE_DIR")"
 
 if pve_ssh "qm config $q_vmid >/dev/null 2>&1"; then
-  log "template VM $TEMPLATE_VMID (${PVE_HOST})"
-  pve_ssh "qm config $q_vmid" | grep -E '^(name|template|scsihw|scsi0|memory|cores|agent|tags|pool):' || true
+  log "template VM $TEMPLATE_VMID for cluster $CLUSTER_NAME (${PVE_HOST})"
+  pve_ssh "qm config $q_vmid" | grep -E '^(name|description|template|scsihw|scsi0|memory|cores|agent|tags|pool):' || true
 else
   log "no VM with template VMID $TEMPLATE_VMID on ${PVE_HOST}"
 fi

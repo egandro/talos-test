@@ -119,7 +119,7 @@ fi
 
 echo
 if ((${#problems[@]} > 0)); then
-  echo "STOP: not safe to continue with bootstrap-k8s/tuppr-k8s:" >&2
+  echo "STOP: not safe to continue with tuppr-k8s/tuppr-talos:" >&2
   for p in "${problems[@]}"; do echo "  - $p" >&2; done
   echo "DO NOT continue until the problems above are resolved." >&2
   exit 1

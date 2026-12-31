@@ -25,7 +25,8 @@ make template-status  # shows template/tags/image/pool info
 
 ### Base template
 
-- VMID: `TALOS_TEMPLATE_VMID` (default `9000`)
+- Cluster-scoped name (default `<cluster>-talos-nocloud-qemu-<TALOS_VERSION>`) and `CAPMOX cluster: <cluster>` description
+- VMID: `TALOS_TEMPLATE_VMID` (default `9000`), pinned to the cluster; refused if owned by another cluster
 - Name: `talos-nocloud-qemu-<TALOS_VERSION>` (e.g. `talos-nocloud-qemu-v1.15.0`)
 - Storage/pool: `shared` / `templates`
 - Built from the Talos Image Factory NoCloud image with `siderolabs/qemu-guest-agent`
@@ -33,7 +34,7 @@ make template-status  # shows template/tags/image/pool info
 - Console: `serial0: socket` with default VGA
 - Tags: `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`)
 - No network devices baked in; CAPMOX defines them per machine template
-- Rebuild with `make create-template` / `./scripts/capmox/create-template.sh --force` (in `talos-test`)
+- Rebuild with `make create-template TALOS_VERSION=<version> FORCE=1` (in `talos-test`)
 - Remove template + downloaded image with `make destroy-template`
 
 Root `.env` must contain at least:
@@ -60,13 +61,15 @@ make bootstrap
 #    cluster/kubeconfig and cluster/talosconfig.
 make cluster
 
-# Optional: inspect kind bootstrap or workload cluster status.
+# Optional: inspect kind bootstrap status.
 make bootstrap-status
-make cluster-status
 
 # 3. Install the same providers into the workload Talos cluster, pivot with
 #    clusterctl move, and verify the target controllers reconcile the cluster.
 make pivot
+
+# Optional: inspect workload cluster status (after pivot).
+make cluster-status
 
 # 4. After verifying the pivot, delete the temporary kind cluster.
 make bootstrap-delete

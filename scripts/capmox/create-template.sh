@@ -9,6 +9,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
 TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
+CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 TEMPLATE_VMID="${TALOS_TEMPLATE_VMID:-9000}"
 TEMPLATE_STORAGE="${TALOS_TEMPLATE_STORAGE:-shared}"
 TEMPLATE_CORES="${TALOS_TEMPLATE_CORES:-2}"
@@ -23,7 +24,8 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [options]
 
-Create a Talos NoCloud Proxmox VM template (VMID ${TEMPLATE_VMID}) for CAPMOX.
+Create a Talos NoCloud Proxmox VM template (VMID ${TEMPLATE_VMID}) for CAPMOX
+cluster ${CLUSTER_NAME}.
 
 Options:
   --version <vX.Y.Z|latest>   Talos version (default: ${TALOS_VERSION})
@@ -72,12 +74,13 @@ TALOS_VERSION="$(talos_factory_version "$TALOS_VERSION" "$FACTORY_URL")"
 
 if is_true "$QEMU_GUEST_AGENT"; then
   extension_suffix="-qemu-guest-agent"
-  default_name="talos-nocloud-qemu-${TALOS_VERSION}"
+  default_name="${CLUSTER_NAME}-talos-nocloud-qemu-${TALOS_VERSION}"
 else
   extension_suffix=""
-  default_name="talos-nocloud-${TALOS_VERSION}"
+  default_name="${CLUSTER_NAME}-talos-nocloud-${TALOS_VERSION}"
 fi
 TEMPLATE_NAME="${TALOS_TEMPLATE_NAME:-$default_name}"
+TEMPLATE_DESCRIPTION="CAPMOX cluster: ${CLUSTER_NAME}"
 image_name="talos-${TALOS_VERSION}-nocloud-amd64${extension_suffix}.raw.xz"
 image_path="$IMAGE_DIR/$image_name"
 
@@ -89,8 +92,13 @@ q_pool="$(printf '%q' "$TEMPLATE_POOL")"
 q_image="$(printf '%q' "$image_path")"
 q_image_dir="$(printf '%q' "$IMAGE_DIR")"
 q_tmp_raw="$(printf '%q' "$IMAGE_DIR/.talos-template-${TEMPLATE_VMID}.raw")"
+q_description="$(printf '%q' "$TEMPLATE_DESCRIPTION")"
 
 if pve_ssh "qm config $q_vmid >/dev/null 2>&1"; then
+  existing_desc="$(pve_ssh "qm config $q_vmid" | sed -nE 's/^description: //p' | head -n1)"
+  if [[ "$existing_desc" == CAPMOX\ cluster:* && "$existing_desc" != "$TEMPLATE_DESCRIPTION" ]]; then
+    die "VM $TEMPLATE_VMID belongs to ${existing_desc#CAPMOX cluster: }; refusing to use it for cluster $CLUSTER_NAME"
+  fi
   if $force; then
     log "replacing existing VM $TEMPLATE_VMID"
     pve_ssh "qm stop $q_vmid --skiplock 1 >/dev/null 2>&1 || true; qm destroy $q_vmid --purge 1 --destroy-unreferenced-disks 1 --skiplock 1" ||
@@ -124,7 +132,7 @@ pve_ssh "set -eu; mkdir -p $q_image_dir; rm -f $q_tmp_raw; xz -dc $q_image > $q_
   die "could not decompress $image_path"
 
 log "creating VM $TEMPLATE_VMID ($TEMPLATE_NAME)"
-pve_ssh "qm create $q_vmid --name $q_name --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 1 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
+pve_ssh "qm create $q_vmid --name $q_name --description $q_description --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 1 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
   die "could not create VM $TEMPLATE_VMID"
 
 log "importing disk into $TEMPLATE_STORAGE"
@@ -161,6 +169,7 @@ pve_ssh "pvesh set /pools --poolid $q_pool --vms $q_vmid --allow-move 1" >/dev/n
 cat <<EOF
 
 Talos CAPMOX template ready
+  Cluster: $CLUSTER_NAME
   VMID:    $TEMPLATE_VMID
   Name:    $TEMPLATE_NAME
   Storage: $TEMPLATE_STORAGE

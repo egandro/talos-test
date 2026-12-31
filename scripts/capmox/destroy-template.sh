@@ -9,6 +9,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
 TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
+CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 TEMPLATE_VMID="${TALOS_TEMPLATE_VMID:-9000}"
 IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/shared/talos-images}"
 keep_image=false
@@ -37,7 +38,11 @@ done
 q_vmid="$(printf '%q' "$TEMPLATE_VMID")"
 
 if pve_ssh "qm config $q_vmid >/dev/null 2>&1"; then
-  log "destroying template VM $TEMPLATE_VMID"
+  existing_desc="$(pve_ssh "qm config $q_vmid" | sed -nE 's/^description: //p' | head -n1)"
+  if [[ "$existing_desc" == CAPMOX\ cluster:* && "$existing_desc" != "CAPMOX cluster: $CLUSTER_NAME" ]]; then
+    die "VM $TEMPLATE_VMID belongs to ${existing_desc#CAPMOX cluster: }; refusing to destroy it for cluster $CLUSTER_NAME"
+  fi
+  log "destroying template VM $TEMPLATE_VMID for cluster $CLUSTER_NAME"
   pve_ssh "qm stop $q_vmid --skiplock 1 >/dev/null 2>&1 || true; qm destroy $q_vmid --purge 1 --destroy-unreferenced-disks 1 --skiplock 1" ||
     die "could not destroy template VM $TEMPLATE_VMID"
 else
