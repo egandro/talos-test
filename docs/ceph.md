@@ -1,14 +1,45 @@
-# Direct Kubernetes access to CephFS (`ceph-csi`)
+# CephFS storage for Kubernetes (`ceph-csi`)
 
-Kubernetes can mount CephFS directly from an existing Ceph cluster using
-[ceph-csi](https://github.com/ceph/ceph-csi) — no Proxmox in the path. This is
-separate from the Proxmox CSI plugin (`pve-storage`), which only provisions
-Proxmox storage/VM disks.
+Kubernetes can mount CephFS directly from the lab's Ceph cluster using
+[ceph-csi](https://github.com/ceph/ceph-csi) — **bypassing Proxmox** (no
+Proxmox API, no Proxmox CSI, no Proxmox UI storage entry). The data still lives
+on the **same CephFS volume** that Proxmox has mounted as its `cephfs` storage;
+at runtime it is invisible to the Proxmox UI (no storage/volume entry), but it
+is visible in the CephFS root and under Proxmox's `/mnt/pve/cephfs` mount.
+
+This is separate from the Proxmox CSI plugin (`pve-storage`), which only
+provisions Proxmox storage/VM disks.
 
 - Driver / provisioner: `cephfs.csi.ceph.com`
 - Works with a pre-existing CephFS directory (e.g. `/foo`) via a static PV
 - Supports `ReadWriteMany`
-- Proxmox keeps working unchanged (see [Coexistence with Proxmox](#coexistence-with-proxmox))
+- Proxmox keeps working unchanged (see [Where the data lives](#where-the-data-lives) and [Coexistence with Proxmox](#coexistence-with-proxmox))
+
+## Where the data lives
+
+The lab has one Ceph cluster with CephFS `cephfs` (metadata pool
+`cephfs_metadata`, data pool `cephfs_data`):
+
+- **Proxmox side**: storage `cephfs` (`content backup,vztmpl,iso`) is mounted on
+  the PVE nodes at `/mnt/pve/cephfs` (CephFS root). Proxmox manages `dump/`
+  (backups), `template/` (ISOs/CT templates), etc. Proxmox does **not** allow
+  VM disk images on CephFS storage.
+- **Kubernetes side**: ceph-csi connects straight to the Ceph MONs/MDS, creates
+  or mounts paths directly in the CephFS root (`/foo`, dynamic subvolumes under
+  `/volumes/...`), and mounts them into pods. Nothing is registered in Proxmox
+  storage config and no Proxmox API is used.
+
+Because both use the same CephFS filesystem, a Kubernetes PVC backed by CephFS
+is just a path inside that volume:
+
+- It is **not** in `/shared`, `/var/lib/vz`, or a Proxmox `images/` directory.
+- It does not show up as a Proxmox VM disk/backup/template in the UI.
+- It is visible from any PVE node under `/mnt/pve/cephfs/<path>` (for example
+  `/mnt/pve/cephfs/foo`), and in CephFS tools (`ceph fs subvolume ls`, ...).
+- Proxmox backups do not back up the whole CephFS; back up/snapshot the K8s
+  paths separately if needed.
+- Deleting a PVC with `reclaimPolicy: Delete` deletes the ceph-csi subvolume;
+  files there are not in Proxmox's backup/VM disk lifecycle.
 
 ## Prerequisites
 
@@ -25,7 +56,19 @@ Proxmox storage/VM disks.
 3. A dedicated cephx user for Kubernetes, with caps limited to the intended
    filesystem/path (separate from Proxmox's Ceph user).
 
-Secret with that user's CephX ID and key:
+Create/update it with the tool in `proxmox-docker-testing` (uses
+`ceph fs authorize` via the PVE containers; defaults to user `kubernetes`, path
+`/`, output as a ready-to-apply Secret):
+
+```bash
+cd ../proxmox-docker-testing
+# defaults: CEPH_K8S_USER=kubernetes CEPH_K8S_PATH=/
+make cephfs-k8s-key | kubectl --kubeconfig ../talos-test/cluster/kubeconfig apply -f -
+# restrict to a path: CEPH_K8S_PATH=/foo make cephfs-k8s-key | kubectl ... -f -
+# rotate key: make cephfs-k8s-key ROTATE=1 | kubectl ... -f -
+```
+
+That Secret uses `data` (base64) fields. A manual equivalent with `stringData`:
 
 ```yaml
 apiVersion: v1
@@ -35,13 +78,13 @@ metadata:
   namespace: default
 stringData:
   adminID: kubernetes
-  adminKey: <base64 cephx key>
+  adminKey: <cephx key>
   userID: kubernetes
-  userKey: <base64 cephx key>
+  userKey: <cephx key>
 ```
 
 (The secret keys ceph-csi expects are `adminID`/`adminKey` and
-`userID`/`userKey`; the key values are base64-encoded.)
+`userID`/`userKey`; in `stringData` put the plain key, in `data` its base64.)
 
 ## Existing directory: static PV (`/foo`)
 
@@ -115,14 +158,14 @@ from the ceph-csi deployment).
 
 ## Coexistence with Proxmox
 
-Proxmox and ceph-csi can use the same Ceph cluster independently:
+Proxmox and ceph-csi share the CephFS volume while staying independent:
 
-- Proxmox keeps its own storage config — `rbd` for VM disk images, `cephfs`
-  (if configured via `pvesm add cephfs ...`) for backups, templates and snippets
-  — with its own cephx user.
-- ceph-csi talks directly to Ceph MON/MDS with its own cephx user and its own
-  CephFS path/subvolumes; it does not use Proxmox storage IDs or the
-  `pve-storage` StorageClass.
-- The `pve-storage` Proxmox CSI plugin continues to work normally.
-- Keep the users and paths/pools disjoint so the two never overwrite each
-  other's disks or files.
+- Proxmox keeps its own storage config — `cephfs` for backups/templates/ISOs
+  — with its own CephX user (`admin`/PVE).
+- ceph-csi talks directly to Ceph MON/MDS with its own CephX user
+  (`kubernetes`) and its own CephFS paths/subvolumes; it does not use Proxmox
+  storage IDs or the `pve-storage` StorageClass.
+- The `pve-storage` Proxmox CSI plugin (`shared` VM disks) continues to work
+  normally.
+- Because it is the same CephFS filesystem, keep Kubernetes paths (e.g. `/foo`
+  or `/volumes/...`) disjoint from Proxmox content (`dump/`, `template/`).
