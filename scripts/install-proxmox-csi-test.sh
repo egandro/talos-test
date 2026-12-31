@@ -39,7 +39,7 @@ EOF
 esac
 
 command -v kubectl >/dev/null 2>&1 || { echo "error: required command not found: kubectl" >&2; exit 1; }
-[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make cluster' first" >&2; exit 1; }
+[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make talos-cluster' first" >&2; exit 1; }
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 log() { printf '==> %s\n' "$*"; }

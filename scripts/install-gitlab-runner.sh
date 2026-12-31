@@ -89,7 +89,7 @@ for cmd in helm kubectl curl jq envsubst; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 if ((UNINSTALL)); then

@@ -21,7 +21,7 @@ KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 command -v jq >/dev/null 2>&1 || die "required command not found: jq"
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 echo "=== Tuppr upgrades ==="

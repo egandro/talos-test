@@ -33,15 +33,25 @@ allowed_nodes_yaml = "\n".join("    - " + node for node in allowed_nodes)
 try:
     vmid_start = int(e("CAPMOX_VMID_START", "30000"))
     vmid_end = int(e("CAPMOX_VMID_END", "30099"))
-    template_vmid = int(e("TEMPLATE_VMID", "9000"))
 except ValueError as exc:
     raise SystemExit(f"invalid VMID setting: {exc}") from exc
 if vmid_start < 100 or vmid_end < vmid_start:
     raise SystemExit(f"invalid CAPMOX VMID range: {vmid_start}-{vmid_end}")
-if vmid_start <= template_vmid <= vmid_end:
-    raise SystemExit(
-        f"template VMID {template_vmid} must be outside CAPMOX VMID range {vmid_start}-{vmid_end}"
-    )
+template_vmids = [p.split("=", 1)[1] for p in e("TALOS_TEMPLATE_VMIDS", "pve1=9001 pve2=9002 pve3=9003").split() if "=" in p]
+for raw in template_vmids:
+    try:
+        template_vmid = int(raw)
+    except ValueError as exc:
+        raise SystemExit(f"invalid template VMID {raw!r}: {exc}") from exc
+    if vmid_start <= template_vmid <= vmid_end:
+        raise SystemExit(
+            f"template VMID {template_vmid} must be outside CAPMOX VMID range {vmid_start}-{vmid_end}"
+        )
+
+template_tags = [t.strip().lower() for t in e("CAPMOX_TEMPLATE_TAGS", "capi,talos,template,qemu").split(",") if t.strip()]
+if not template_tags:
+    raise SystemExit("CAPMOX_TEMPLATE_TAGS is empty")
+template_match_tags = "\n".join("          - " + tag for tag in template_tags)
 
 ca_pem = STEPCA_ROOTS.read_text().strip()
 if not ca_pem:
@@ -153,8 +163,7 @@ replacements = {
     "@@WORKER_CORES@@": e("CAPMOX_WORKER_CORES"),
     "@@WORKER_MEMORY_MB@@": e("CAPMOX_WORKER_MEMORY_MB"),
     "@@WORKER_DISK_GB@@": e("CAPMOX_WORKER_DISK_GB"),
-    "@@SOURCENODE@@": e("PROXMOX_SOURCENODE"),
-    "@@TEMPLATE_VMID@@": e("TEMPLATE_VMID"),
+    "@@TEMPLATE_MATCH_TAGS@@": template_match_tags,
     "@@MACHINE_STORAGE@@": e("CAPMOX_MACHINE_STORAGE", "local-zfs"),
     "@@VMID_START@@": str(vmid_start),
     "@@VMID_END@@": str(vmid_end),

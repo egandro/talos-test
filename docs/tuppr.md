@@ -95,11 +95,12 @@ Tuppr upgrades to exactly the version specified. It does **not** enforce
 Talos's sequential minor-version upgrade path (e.g. v1.14 -> v1.15 -> v1.16);
 choose valid next versions yourself.
 
-Note: this upgrades existing nodes only. New nodes still clone template `9000`
-with its old Talos image; rebuild it for future nodes with:
+Note: this upgrades existing nodes only. New nodes still clone the per-node
+templates (`9001`/`9002`/`9003`) with their old Talos image; rebuild all of them
+for future nodes with:
 
 ```bash
-make create-template TALOS_VERSION=<target> FORCE=1
+make create-templates TALOS_VERSION=<target> FORCE=1
 ```
 
 and bump the bootstrap Talos version in the cluster manifests for new clusters.

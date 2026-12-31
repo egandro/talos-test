@@ -43,7 +43,7 @@ RENDERED_DIR="$CLUSTER_DIR/rendered"
 for cmd in kubectl jq base64; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 q_user="client.${CEPH_K8S_USER}"

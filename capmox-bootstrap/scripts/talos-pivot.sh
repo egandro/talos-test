@@ -13,7 +13,7 @@ require_cmd kubectl
 
 kind_exists || die "kind cluster $BOOTSTRAP_CLUSTER_NAME does not exist; cannot pivot"
 [[ -f "$KIND_KUBECONFIG" ]] || die "missing $KIND_KUBECONFIG"
-[[ -f "$TARGET_KUBECONFIG" ]] || die "missing $TARGET_KUBECONFIG; run cluster.sh first"
+[[ -f "$TARGET_KUBECONFIG" ]] || die "missing $TARGET_KUBECONFIG; run talos-cluster.sh first"
 
 log "checking workload cluster API"
 target_kubectl get --raw=/readyz >/dev/null || die "workload cluster API is not reachable"

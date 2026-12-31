@@ -136,4 +136,4 @@ target_kubectl get nodes -o wide
 log "cluster is ready"
 log "kubeconfig:  $TARGET_KUBECONFIG"
 log "talosconfig: $TARGET_TALOSCONFIG"
-log "next: $script_dir/pivot.sh"
+log "next: $script_dir/talos-pivot.sh"

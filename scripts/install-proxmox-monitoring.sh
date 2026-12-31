@@ -61,7 +61,7 @@ shift || true
 
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 remove_resources() {

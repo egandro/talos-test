@@ -19,24 +19,25 @@ The Proxmox API token and template are prepared by the parent repo:
 
 ```bash
 make pve-token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
-make create-template  # downloads the NoCloud image if needed and creates template VMID 9000
-make template-status  # shows template/tags/image/pool info
+make create-templates # downloads the NoCloud image if needed; creates per-node templates 9001/9002/9003
+make templates-status # shows templates/tags/image/pool info
 ```
 
 ### Base template
 
 - Cluster-scoped name (default `<cluster>-talos-nocloud-qemu-<TALOS_VERSION>`) and `CAPMOX cluster: <cluster>` description
-- VMID: `TALOS_TEMPLATE_VMID` (default `9000`), pinned to the cluster; refused if owned by another cluster
+- VMIDs: `TALOS_TEMPLATE_VMIDS` (`pve1=9001 pve2=9002 pve3=9003`), one template per PVE node on its local `local-zfs`; refused if owned by another cluster
 - Name: `talos-nocloud-qemu-<TALOS_VERSION>` (e.g. `talos-nocloud-qemu-v1.15.0`)
-- Template storage: `ceph` (shared Ceph RBD); pool `templates`
-- VM disks: `CAPMOX_MACHINE_STORAGE` (`local-zfs`, per-PVE local folder storage)
+- Template storage: `local-zfs` per PVE node; pool `templates`
+- VM disks: `local-zfs` per node (`CAPMOX_MACHINE_STORAGE`)
 - Built from the Talos Image Factory NoCloud image with `siderolabs/qemu-guest-agent`
 - Hardware: `virtio-scsi-single` qcow2 disk, `cpu host`, agent enabled, RNG, serial socket
 - Console: `serial0: socket` with default VGA
 - Tags: `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`)
+- CAPMOX templateSelector picks the template on the target node (`templateSelector.matchTags`, patched CAPMOX image)
 - No network devices baked in; CAPMOX defines them per machine template
-- Rebuild with `make create-template TALOS_VERSION=<version> FORCE=1` (in `talos-test`)
-- Remove template + downloaded image with `make destroy-template`
+- Rebuild all with `make create-templates TALOS_VERSION=<version> FORCE=1` (in `talos-test`)
+- Remove template + downloaded image with `make destroy-templates`
 
 Root `.env` must contain at least:
 
@@ -45,7 +46,7 @@ PROXMOX_URL=https://pve1.lab.home.arpa:8006
 PROXMOX_TOKEN=capmox@pve!capi
 PROXMOX_SECRET=...
 PROXMOX_SOURCENODE=pve1
-TEMPLATE_VMID=9000
+TALOS_TEMPLATE_VMIDS="pve1=9001 pve2=9002 pve3=9003"
 TALOS_VERSION=v1.15.0
 ```
 
@@ -60,17 +61,17 @@ make bootstrap
 
 # 2. Apply the cluster manifests, wait for control plane + workers, and write
 #    cluster/kubeconfig and cluster/talosconfig.
-make cluster
+make talos-cluster
 
 # Optional: inspect kind bootstrap status.
 make bootstrap-status
 
 # 3. Install the same providers into the workload Talos cluster, pivot with
 #    clusterctl move, and verify the target controllers reconcile the cluster.
-make pivot
+make talos-pivot
 
 # Optional: inspect workload cluster status (after pivot).
-make cluster-status
+make talos-cluster-status
 
 # 4. After verifying the pivot, delete the temporary kind cluster.
 make bootstrap-delete
@@ -85,7 +86,7 @@ After the pivot the cluster is self-managed and the common Talos repo targets
 ## Configuration notes
 
 - CAPMOX machines use VMID range `CAPMOX_VMID_START`–`CAPMOX_VMID_END`
-  (default `30000`–`30099`; keep `TEMPLATE_VMID` 9000 and other clusters
+  (default `30000`–`30099`; keep template VMIDs 9001–9003 and other clusters
   outside it).
 - Provider, tool and version pins live in `capmox-bootstrap/env.example`
   (`KIND_VERSION`, `CLUSTERCTL_VERSION`, `CAPI_VERSION`, `CAPMOX_VERSION`,

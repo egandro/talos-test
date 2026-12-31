@@ -24,7 +24,6 @@ yaml_quote() {
   printf 'PROXMOX_TOKEN: %s\n' "$(yaml_quote "$PROXMOX_TOKEN")"
   printf 'PROXMOX_SECRET: %s\n' "$(yaml_quote "$PROXMOX_SECRET")"
   printf 'PROXMOX_SOURCENODE: %s\n' "$(yaml_quote "$PROXMOX_SOURCENODE")"
-  printf 'TEMPLATE_VMID: %s\n' "$(yaml_quote "$TEMPLATE_VMID")"
 } >"$CLUSTERCTL_CONFIG"
 chmod 600 "$CLUSTERCTL_CONFIG"
 log "wrote $CLUSTERCTL_CONFIG"

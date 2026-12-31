@@ -81,7 +81,7 @@ fi
 for cmd in kubectl curl jq; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG" ]] || die "missing $KUBECONFIG; run 'make cluster' first"
+[[ -f "$KUBECONFIG" ]] || die "missing $KUBECONFIG; run 'make talos-cluster' first"
 kubectl -n gitlab get deployment/gitlab-toolbox >/dev/null 2>&1 || die "GitLab is not installed; run 'make gitlab' first"
 
 mkdir -p "$(dirname "$ROOT_CERT")"

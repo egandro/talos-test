@@ -142,8 +142,8 @@ make pve2-local-test
 What it creates:
 
 - a `MachineDeployment` / `ProxmoxMachineTemplate`
-  (`talos-test-pve2-local`) with `allowedNodes: [pve2]`, cloning template
-  `9000`, 8 cores, 4 GiB RAM, 32 GiB root disk
+  (`talos-test-pve2-local`) with `allowedNodes: [pve2]`, cloning the pve2 local
+  template `9002`, 8 cores, 4 GiB RAM, 32 GiB root disk
 - a Talos node labelled `pve2-local-test=true`,
   `topology.kubernetes.io/region=lab`, `topology.kubernetes.io/zone=pve2`
 - StorageClass `pve2-local-storage` using Proxmox `local` storage with

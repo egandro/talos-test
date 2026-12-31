@@ -36,7 +36,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for cmd in kubectl talosctl jq; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG" && -f "$TALOSCONFIG" ]] || die "missing cluster files; run 'make cluster' first"
+[[ -f "$KUBECONFIG" && -f "$TALOSCONFIG" ]] || die "missing cluster files; run 'make talos-cluster' first"
 
 mapfile -t ips < <(kubectl get nodes -o json | jq -r '.items[].status.addresses[] | select(.type=="InternalIP") | .address')
 ((${#ips[@]} > 0)) || die "no nodes found"

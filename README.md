@@ -20,12 +20,16 @@ Bootstrap therefore overrides the controller image with a build of CAPMOX
 PR #978 (`go-proxmox v0.12.0`) via `CAPMOX_IMAGE`:
 
 ```bash
-CAPMOX_IMAGE=172.16.173.250:5000/cluster-api-provider-proxmox:fix-972
+CAPMOX_IMAGE=172.16.173.250:5000/cluster-api-provider-proxmox:fix-972-nodetpl
 ```
 
 The image is served by the local TLS registry container `capmox-bugfix-registry` on
 `pve-cluster_vmbr1` (`172.16.173.250:5000`); `kind.sh` and
-`render-manifests.py` configure containerd/Talos TLS trust for it.
+`render-manifests.py` configure containerd/Talos TLS trust for it. The image
+also includes the node-aware `templateSelector` patch: each PVE node has a
+local template (`pve1=9001 pve2=9002 pve3=9003`) and CAPMOX selects the
+template matching the target node (Proxmox cannot clone a shared-storage
+template directly to non-shared local storage on another node via the API).
 
 Remove the `CAPMOX_IMAGE` override (and the local registry/containerd registry
 TLS configuration) and bump `CAPMOX_VERSION` once CAPMOX ships a release that
@@ -35,40 +39,44 @@ includes the `go-proxmox v0.12.0` fix.
 
 ```bash
 make pve-token            # create capmox@pve API token and ACLs, write credentials to .env
-make create-template  # import Talos NoCloud image as disk, create Proxmox template VMID 9000
-make template-status  # show template/image/pool info
+make create-templates # import Talos NoCloud image; create one template per PVE node (9001/9002/9003)
+make templates-status # show templates/image/pool info
 
 # bootstrap the workload cluster with a temporary kind cluster
 make bootstrap        # create kind cluster and install CAPMOX/Talos CAPI providers
-make cluster          # apply manifests, wait for the workload cluster, save kubeconfig/talosconfig
+make talos-cluster          # apply manifests, wait for the workload cluster, save kubeconfig/talosconfig
 make bootstrap-status # optional bootstrap kind status
-make pivot            # install providers in Talos and pivot management
-make cluster-status   # optional workload cluster status (after pivot)
+make talos-pivot            # install providers in Talos and pivot management
+make talos-cluster-status   # optional workload cluster status (after pivot)
 make bootstrap-delete # remove kind after verifying the pivot
 ```
 
 `make destroy` destroys CAPMOX VMs but not the base template; remove the
-template and downloaded image with `make destroy-template`. `make stop` and
-`make template-status` are available too.
+template and downloaded image with `make destroy-templates`. `make stop` and
+`make templates-status` are available too.
 
 See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
 [`docs/capi.md`](docs/capi.md) for CAPI worker failure/replacement behavior
 (`MachineHealthCheck`, scaling, pod rescheduling).
 
-The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), shared
-Ceph RBD storage `TALOS_TEMPLATE_STORAGE` (ceph), and pool `TALOS_TEMPLATE_POOL`
-(templates). Talos VM boot disks clone onto local per-PVE folder storage
-`CAPMOX_MACHINE_STORAGE` (local-zfs).
-The template is built from the Talos NoCloud qemu-guest-agent image, uses
-`serial0: socket` with default VGA, and is
-tagged `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`).
-Remove it with `make destroy-template`.
+CAPMOX uses one Talos template per PVE node on that node's local storage
+(`TALOS_TEMPLATE_VMIDS="pve1=9001 pve2=9002 pve3=9003"`,
+`TALOS_TEMPLATE_STORAGE=local-zfs`), all in pool `TALOS_TEMPLATE_POOL`
+(templates) with the same tags. Proxmox's clone API cannot clone a
+shared-storage template directly to non-shared local storage on another node,
+so each node has its own template and the patched CAPMOX image selects the
+template matching the target node (`templateSelector`). VM boot disks clone to
+that same node-local `local-zfs` (`CAPMOX_MACHINE_STORAGE`). The templates are
+built from the Talos NoCloud qemu-guest-agent image, use `serial0: socket` with
+default VGA, and are tagged `capi,talos,template,qemu` (override with
+`TALOS_TEMPLATE_TAGS`).
+Remove it with `make destroy-templates`.
 
-`make cluster` exits early if the cluster is already healthy.
+`make talos-cluster` exits early if the cluster is already healthy.
 
 ## Kubeconfig
 
-`make cluster` writes `cluster/kubeconfig`:
+`make talos-cluster` writes `cluster/kubeconfig`:
 
 ```bash
 export KUBECONFIG="$PWD/cluster/kubeconfig"
@@ -163,8 +171,8 @@ make tuppr        # install the tuppr controller in system-upgrade
 # 1. upgrade Talos OS in place first:
 make tuppr-talos TUPPR_TALOS_VERSION=v1.15.0
 make tuppr-status  # wait until TalosUpgrade Completed
-# download new Talos image if needed and create/replace template 9000 for future nodes:
-make create-template TALOS_VERSION=v1.15.0 FORCE=1
+# download new Talos image if needed and rebuild per-node templates 9001/9002/9003:
+make create-templates TALOS_VERSION=v1.15.0 FORCE=1
 # 2. upgrade existing Kubernetes in place:
 make tuppr-k8s TUPPR_KUBERNETES_VERSION=v1.37.4
 make tuppr-status  # wait until Completed and all node kubelets are v1.37.4
@@ -193,7 +201,7 @@ make tuppr-remove
   CAPI rollout or unhealthy Machine is in progress.
 
 Talos upgrades use the same split: `make tuppr-talos` upgrades existing nodes;
-rebuild template 9000 with `make create-template TALOS_VERSION=<target> FORCE=1`
+rebuild all per-node templates with `make create-templates TALOS_VERSION=<target> FORCE=1`
 so future nodes start with the new Talos version. For new clusters, set the
 Kubernetes/Talos versions in `.env`/manifests.
 

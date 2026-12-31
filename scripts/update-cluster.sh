@@ -97,7 +97,7 @@ ensure_capi_stable() {
 }
 
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 if [[ "$kind" == capi-k8s-version ]]; then
@@ -106,7 +106,7 @@ if [[ "$kind" == capi-k8s-version ]]; then
   ns="${CAPMOX_NAMESPACE:-capi}"
 
   kubectl get crd machinedeployments.cluster.x-k8s.io >/dev/null 2>&1 ||
-    die "CAPI is not installed in the workload cluster yet; run 'make pivot' first"
+    die "CAPI is not installed in the workload cluster yet; run 'make talos-pivot' first"
   mapfile -t mds < <(kubectl -n "$ns" get machinedeployments -o name 2>/dev/null || true)
   mapfile -t tcps < <(kubectl -n "$ns" get taloscontrolplanes -o name 2>/dev/null || true)
   if ((${#mds[@]} == 0 && ${#tcps[@]} == 0)); then
@@ -197,8 +197,8 @@ EOF
   echo "Watch: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE get talosupgrade cluster -w"
   echo "Detail: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE describe talosupgrade cluster"
   echo
-  echo "WARNING: TalosUpgrade upgrades existing nodes only. Template ${TALOS_TEMPLATE_VMID:-9000}"
-  echo "keeps the old Talos image, so new nodes boot the old version. Rebuild the"
-  echo "template for future nodes with:"
-  echo "  ./scripts/capmox/create-template.sh --version $version --force"
+  echo "WARNING: TalosUpgrade upgrades existing nodes only. The per-node templates"
+  echo "keep the old Talos image, so new nodes boot the old version. Rebuild all"
+  echo "templates for future nodes with:"
+  echo "  make create-templates TALOS_VERSION=$version FORCE=1"
 fi

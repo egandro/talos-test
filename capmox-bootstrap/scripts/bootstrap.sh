@@ -12,4 +12,4 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 "$script_dir/providers.sh" kind
 
 log "bootstrap management cluster is ready"
-log "next: $script_dir/cluster.sh"
+log "next: $script_dir/talos-cluster.sh"

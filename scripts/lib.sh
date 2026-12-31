@@ -37,6 +37,32 @@ pve_ssh() {
     -p "$PVE_SSH_PORT" "${PVE_ROOT_USER}@${PVE_HOST}" "$@"
 }
 
+pve_node_ssh() {
+  local node="$1" host
+  shift
+  case "$node" in
+    *.*) host="$node" ;;
+    *) host="${node}.${LAB_DOMAIN:-lab.home.arpa}" ;;
+  esac
+  ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 \
+    -p "${PVE_SSH_PORT:-22}" "${PVE_ROOT_USER:-root}@${host}" "$@"
+}
+
+talos_template_vmids() {
+  printf '%s\n' "${TALOS_TEMPLATE_VMIDS:-pve1=9001 pve2=9002 pve3=9003}"
+}
+
+talos_template_vmid_for_node() {
+  local node="$1" pair
+  for pair in $(talos_template_vmids); do
+    if [[ "${pair%%=*}" == "$node" ]]; then
+      printf '%s\n' "${pair#*=}"
+      return 0
+    fi
+  done
+  return 1
+}
+
 dispatch() {
   local action="$1" script
   shift

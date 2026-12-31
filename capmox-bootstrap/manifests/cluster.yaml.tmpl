@@ -91,8 +91,10 @@ metadata:
 spec:
   template:
     spec:
-      sourceNode: @@SOURCENODE@@
-      templateID: @@TEMPLATE_VMID@@
+      templateSelector:
+        matchTags:
+@@TEMPLATE_MATCH_TAGS@@
+        matchPolicy: exact
       vmIDRange:
         start: @@VMID_START@@
         end: @@VMID_END@@
@@ -177,8 +179,10 @@ metadata:
 spec:
   template:
     spec:
-      sourceNode: @@SOURCENODE@@
-      templateID: @@TEMPLATE_VMID@@
+      templateSelector:
+        matchTags:
+@@TEMPLATE_MATCH_TAGS@@
+        matchPolicy: exact
       vmIDRange:
         start: @@VMID_START@@
         end: @@VMID_END@@

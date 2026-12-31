@@ -37,7 +37,7 @@ lab_hosts_check() {
   done < <(kubectl get nodes -o json | jq -r '.items[].status.addresses[] | select(.type=="InternalIP") | .address')
   if ((rc)); then
     echo "         Image pulls from these names will fail on those nodes. Add them with 'make lab-hosts'" >&2
-    echo "         (or set LAB_EXTRA_HOST_* in .env before 'make cluster'); this script does not touch the hosts." >&2
+    echo "         (or set LAB_EXTRA_HOST_* in .env before 'make talos-cluster'); this script does not touch the hosts." >&2
   fi
   return "$rc"
 }

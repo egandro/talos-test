@@ -17,7 +17,7 @@ case "$target" in
   target)
     ensure_tools
     kubeconfig="$TARGET_KUBECONFIG"
-    [[ -f "$kubeconfig" ]] || die "missing $kubeconfig; run cluster.sh and wait for the cluster first"
+    [[ -f "$kubeconfig" ]] || die "missing $kubeconfig; run talos-cluster.sh and wait for the cluster first"
     ;;
   *)
     die "usage: $0 kind|target"

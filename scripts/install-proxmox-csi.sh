@@ -57,7 +57,7 @@ esac
 for cmd in kubectl helm envsubst jq; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "error: required command not found: $cmd" >&2; exit 1; }
 done
-[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make cluster' first" >&2; exit 1; }
+[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make talos-cluster' first" >&2; exit 1; }
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 log() { printf '==> %s\n' "$*"; }

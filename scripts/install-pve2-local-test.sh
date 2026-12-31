@@ -30,11 +30,12 @@ NODE_DISK_GB="${PVE2_LOCAL_TEST_DISK_GB:-32}"
 
 PVE_HOST="${PVE_HOST:-pve1.lab.home.arpa}"
 
-SOURCE_NODE="${PROXMOX_SOURCENODE:-${PVE_NODE:-${PVE_HOST:-pve1.lab.home.arpa}}}"
-SOURCE_NODE="${SOURCE_NODE%%.*}"
-# CAPMOX has no CPU-type field; the cloned VM inherits `cpu` from the template.
-# Point this at a dedicated template with the desired `cpu:` setting if needed.
-TEMPLATE_VMID="${PVE2_LOCAL_TEST_TEMPLATE_VMID:-${TALOS_TEMPLATE_VMID:-${TEMPLATE_VMID:-9000}}}"
+TEMPLATE_STORAGE="${TALOS_TEMPLATE_STORAGE:-local-zfs}"
+TEMPLATE_TAGS="${TALOS_TEMPLATE_TAGS:-capi,talos,template,qemu}"
+MATCH_TAGS_YAML=""
+for tag in ${TEMPLATE_TAGS//,/ }; do
+  MATCH_TAGS_YAML+="          - ${tag}"$'\n'
+done
 REGION="${PROXMOX_CSI_REGION:-lab}"
 K8S_VERSION="${CAPMOX_KUBERNETES_VERSION:-v${TALOS_K8S_VERSION:-1.37.1}}"
 [[ "$K8S_VERSION" == v* ]] || K8S_VERSION="v$K8S_VERSION"
@@ -67,7 +68,7 @@ esac
 
 command -v kubectl >/dev/null 2>&1 || { echo "error: required command not found: kubectl" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "error: required command not found: jq" >&2; exit 1; }
-[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make cluster' first" >&2; exit 1; }
+[[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make talos-cluster' first" >&2; exit 1; }
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 log() { printf '==> %s\n' "$*"; }
@@ -124,7 +125,7 @@ if [[ "$mode" == uninstall ]]; then
 fi
 
 kubectl -n "$NAMESPACE" get cluster "$CLUSTER_NAME" >/dev/null 2>&1 ||
-  die "cluster $CLUSTER_NAME not found; run 'make cluster' first"
+  die "cluster $CLUSTER_NAME not found; run 'make talos-cluster' first"
 kubectl -n "$NAMESPACE" get talosconfigtemplate "$BOOTSTRAP_TEMPLATE" >/dev/null 2>&1 ||
   die "TalosConfigTemplate $NAMESPACE/$BOOTSTRAP_TEMPLATE not found"
 kubectl -n csi-proxmox get deployment proxmox-csi-plugin-controller >/dev/null 2>&1 ||
@@ -140,10 +141,12 @@ metadata:
 spec:
   template:
     spec:
-      sourceNode: ${SOURCE_NODE}
       allowedNodes:
         - ${PROXMOX_NODE}
-      templateID: ${TEMPLATE_VMID}
+      templateSelector:
+        matchTags:
+${MATCH_TAGS_YAML}        matchPolicy: exact
+      storage: ${TEMPLATE_STORAGE}
       format: qcow2
       full: true
       numSockets: 1

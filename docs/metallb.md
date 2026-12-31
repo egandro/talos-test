@@ -77,7 +77,7 @@ Each class is a `MachineDeployment` with `replicas: 2` and a
 `ProxmoxMachineTemplate` that adds the class bridge as an extra NIC
 (`network.networkDevices`). Copy the existing worker template and change:
 
-- `templateID`/CPU/memory/disk as needed
+- CPU/memory/disk as needed (the local template is selected per target node)
 - add the extra NIC (`net2` on `vmbr3` for `internal-network`, or `net2` on
   `vmbr4` for `external-network`), with `ipPoolRef` pointing at that class's
   node pool
@@ -158,10 +158,16 @@ metadata:
 spec:
   template:
     spec:
-      sourceNode: pve1
       allowedNodes:
         - pve1
-      templateID: 9000
+      templateSelector:
+        matchTags:
+          - capi
+          - talos
+          - template
+          - qemu
+        matchPolicy: exact
+      storage: local-zfs
       # ... same clone/CPU/memory/disk/network config as the class template,
       # with the class's extra NIC (net2 on vmbr3 or vmbr4)
 ---

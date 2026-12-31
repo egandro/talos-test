@@ -48,7 +48,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for cmd in helm kubectl openssl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 # Run psql as the PostgreSQL superuser inside the PostgreSQL pod (password via env, not argv).

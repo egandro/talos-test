@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Destroy all CAPMOX-managed VMs (members of the CAPMOX CAPI pool), across all Proxmox nodes.
-# The base template is not touched; use 'make destroy-template' for that.
+# The base template is not touched; use 'make destroy-templates' for that.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
