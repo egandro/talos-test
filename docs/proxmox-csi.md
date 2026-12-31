@@ -2,7 +2,7 @@
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
 and creates a Kubernetes StorageClass named `pve-storage` backed by the Proxmox
-storage `shared`.
+storage `ceph`.
 
 ## Install
 
@@ -20,7 +20,7 @@ This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
 - creates the `csi-proxmox` namespace with privileged PodSecurity
 - installs the pinned Helm chart (`PROXMOX_CSI_VERSION`, default `0.5.19`)
 - creates the `pve-storage` StorageClass with:
-  - `storage: shared`
+  - `storage: ceph`
   - `fstype: ext4`
   - `reclaimPolicy: Delete`
   - `allowVolumeExpansion: true`
@@ -30,17 +30,17 @@ This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
   - **`discard: "on"`**
 
 The plugin token needs VM disk/config permissions on the cluster VMs and
-`Datastore.Allocate*`/`Datastore.Audit` on `shared`. The CAPMOX token created by
-`make pve-token` has these for VMs in pool `capi` and storage `shared`.
+`Datastore.Allocate*`/`Datastore.Audit` on `ceph`. The CAPMOX token created by
+`make pve-token` has these for VMs in pool `capi` and storage `ceph`.
 
 Override the StorageClass defaults in `.env`:
 
 ```dotenv
-PROXMOX_CSI_STORAGE=shared
+PROXMOX_CSI_STORAGE=ceph
 PROXMOX_CSI_STORAGE_CLASS=pve-storage
 PROXMOX_CSI_FSTYPE=ext4
 PROXMOX_CSI_SSD=true
-PROXMOX_CSI_STORAGE_FORMAT=qcow2
+PROXMOX_CSI_STORAGE_FORMAT=raw
 PROXMOX_CSI_DISCARD=on
 PROXMOX_CSI_DEFAULT_STORAGE_CLASS=false
 ```
@@ -72,8 +72,8 @@ kubectl -n pve-storage-test port-forward svc/pve-storage-test 8080:80
 curl http://localhost:8080
 ```
 
-The PVC becomes a Proxmox disk on `shared` attached to the node's VM (e.g.
-`scsi1: shared:...pvc-....qcow2` with `ssd=1` and discard enabled). Anything
+The PVC becomes a Proxmox disk on `ceph` attached to the node's VM (e.g.
+`scsi1: ceph:...pvc-....raw` with `ssd=1` and discard enabled). Anything
 written to the mount lives on that disk and persists across pod restarts.
 
 Remove the test:
@@ -109,7 +109,7 @@ and attached on the node where the pod is scheduled.
 ```yaml
 storageClass:
   - name: pve-storage-pve1
-    storage: shared
+    storage: ceph
     reclaimPolicy: Delete
     fstype: ext4
     ssd: "true"

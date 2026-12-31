@@ -28,7 +28,8 @@ make template-status  # shows template/tags/image/pool info
 - Cluster-scoped name (default `<cluster>-talos-nocloud-qemu-<TALOS_VERSION>`) and `CAPMOX cluster: <cluster>` description
 - VMID: `TALOS_TEMPLATE_VMID` (default `9000`), pinned to the cluster; refused if owned by another cluster
 - Name: `talos-nocloud-qemu-<TALOS_VERSION>` (e.g. `talos-nocloud-qemu-v1.15.0`)
-- Storage/pool: `shared` / `templates`
+- Template storage: `ceph` (shared Ceph RBD); pool `templates`
+- VM disks: `CAPMOX_MACHINE_STORAGE` (`local-zfs`, per-PVE local folder storage)
 - Built from the Talos Image Factory NoCloud image with `siderolabs/qemu-guest-agent`
 - Hardware: `virtio-scsi-single` qcow2 disk, `cpu host`, agent enabled, RNG, serial socket
 - Console: `serial0: socket` with default VGA

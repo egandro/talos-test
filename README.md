@@ -55,8 +55,10 @@ See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
 [`docs/capi.md`](docs/capi.md) for CAPI worker failure/replacement behavior
 (`MachineHealthCheck`, scaling, pod rescheduling).
 
-The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), storage
-`TALOS_TEMPLATE_STORAGE` (shared), and pool `TALOS_TEMPLATE_POOL` (templates).
+The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), shared
+Ceph RBD storage `TALOS_TEMPLATE_STORAGE` (ceph), and pool `TALOS_TEMPLATE_POOL`
+(templates). Talos VM boot disks clone onto local per-PVE folder storage
+`CAPMOX_MACHINE_STORAGE` (local-zfs).
 The template is built from the Talos NoCloud qemu-guest-agent image, uses
 `serial0: socket` with default VGA, and is
 tagged `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`).
@@ -334,11 +336,11 @@ must run before `make ingress`.
 
 ### Proxmox CSI storage (`pve-storage`, optional)
 
-Not the default when CephFS CSI is used; install for Proxmox `shared` VM-disk
+Not the default when CephFS CSI is used; install for Proxmox `ceph` VM-disk
 PVCs alongside CephFS.
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
-and creates a StorageClass named `pve-storage` backed by Proxmox storage `shared`.
+and creates a StorageClass named `pve-storage` backed by Proxmox storage `ceph`.
 After the cluster exists this only uses `cluster/kubeconfig` (no SSH to Proxmox):
 it reuses `PROXMOX_URL`/`PROXMOX_TOKEN`/`PROXMOX_SECRET` from `.env`, labels the
 nodes for the `lab` region (and CAPMOX Proxmox zones), and installs the chart.
@@ -362,7 +364,7 @@ kubectl -n pve-storage-test port-forward svc/pve-storage-test 8080:80
 curl http://localhost:8080
 ```
 
-A PVC on `pve-storage` becomes a disk image on the Proxmox `shared` storage,
+A PVC on `pve-storage` becomes a disk image on the Proxmox `ceph` storage,
 formatted and attached to the node's VM; anything written to the mount is stored
 there and persists across pod restarts. The StorageClass has
 `reclaimPolicy: Delete`, so deleting the PVC deletes the Proxmox disk.
@@ -387,7 +389,7 @@ make proxmox-csi-remove
 Settings are in `env.sample` (`PROXMOX_CSI_VERSION`, `PROXMOX_CSI_STORAGE`,
 `PROXMOX_CSI_STORAGE_CLASS`, `PROXMOX_CSI_TEST_PVC_SIZE`, ...).
 The existing CAPMOX API token has the CSI permissions for VMs in pool `capi` and
-storage `shared`; for VMs outside that pool grant the CSI token
+storage `ceph`; for VMs outside that pool grant the CSI token
 `VM.Audit`/`VM.Config.Disk` on those VMs (or use a dedicated
 `kubernetes-csi@pve` token with the `CSI` role).
 

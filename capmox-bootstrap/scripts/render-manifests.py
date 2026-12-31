@@ -155,6 +155,7 @@ replacements = {
     "@@WORKER_DISK_GB@@": e("CAPMOX_WORKER_DISK_GB"),
     "@@SOURCENODE@@": e("PROXMOX_SOURCENODE"),
     "@@TEMPLATE_VMID@@": e("TEMPLATE_VMID"),
+    "@@MACHINE_STORAGE@@": e("CAPMOX_MACHINE_STORAGE", "local-zfs"),
     "@@VMID_START@@": str(vmid_start),
     "@@VMID_END@@": str(vmid_end),
     "@@CAPI_POOL@@": e("CAPMOX_CAPI_POOL", "capi"),

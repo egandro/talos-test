@@ -32,7 +32,7 @@ The lab has one Ceph cluster with CephFS `cephfs` (metadata pool
 Because both use the same CephFS filesystem, a Kubernetes PVC backed by CephFS
 is just a path inside that volume:
 
-- It is **not** in `/shared`, `/var/lib/vz`, or a Proxmox `images/` directory.
+- It is **not** in `/var/lib/vz` or a Proxmox `images/` directory.
 - It does not show up as a Proxmox VM disk/backup/template in the UI.
 - It is visible from any PVE node under `/mnt/pve/cephfs/<path>` (for example
   `/mnt/pve/cephfs/foo`), and in CephFS tools (`ceph fs subvolume ls`, ...).
@@ -163,7 +163,7 @@ Proxmox and ceph-csi share the CephFS volume while staying independent:
 - ceph-csi talks directly to Ceph MON/MDS with its own CephX user
   (`kubernetes`) and its own CephFS paths/subvolumes; it does not use Proxmox
   storage IDs or the `pve-storage` StorageClass.
-- The `pve-storage` Proxmox CSI plugin (`shared` VM disks) continues to work
+- The `pve-storage` Proxmox CSI plugin (`ceph` VM disks) continues to work
   normally.
 - Because it is the same CephFS filesystem, keep Kubernetes paths (e.g. `/foo`
   or `/volumes/k8s-talos-test/...`) disjoint from Proxmox content (`dump/`, `template/`).

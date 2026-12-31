@@ -10,7 +10,7 @@ CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 TEMPLATE_VMID="${TALOS_TEMPLATE_VMID:-9000}"
 TEMPLATE_POOL="${TALOS_TEMPLATE_POOL:-templates}"
 CAPMOX_CAPI_POOL="${CAPMOX_CAPI_POOL:-capi}"
-IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/shared/talos-images}"
+IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/storage/talos-images}"
 
 q_vmid="$(printf '%q' "$TEMPLATE_VMID")"
 q_image_dir="$(printf '%q' "$IMAGE_DIR")"

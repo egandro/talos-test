@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the Talos NoCloud amd64 raw image from the Talos Image Factory
-# onto the shared Proxmox storage for use as a CAPMOX VM template.
+# onto the Proxmox storage for use as a CAPMOX VM template.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +10,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FACTORY_URL="${TALOS_FACTORY_URL:-https://factory.talos.dev}"
 TALOS_VERSION="${TALOS_VERSION:-v1.15.0}"
 QEMU_GUEST_AGENT="${TALOS_QEMU_GUEST_AGENT:-true}"
-IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/shared/talos-images}"
+IMAGE_DIR="${TALOS_TEMPLATE_IMAGE_DIR:-/storage/talos-images}"
 
 url_only=false
 force=false
