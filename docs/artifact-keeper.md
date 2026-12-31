@@ -12,9 +12,9 @@ formats). `make artifact-keeper` installs it with the
 | database | `artifact_keeper` database and role in the PostgreSQL from `make postgresql` | `gitlab-deps` |
 | OpenSearch, Trivy + scanner adapter, Dependency-Track | disabled (heavy); see below | |
 
-Artifact Keeper is not part of `make all`. It needs `make monitoring` (local-path
-StorageClass), `make postgresql` (its database), `make cert-manager` (step-ca issuer) and
-`make ingress` first.
+Artifact Keeper is not part of `make all`. It needs a StorageClass
+(`WORKLOAD_STORAGE_CLASS`, default `cephfs`), `make postgresql` (its database),
+`make cert-manager` (step-ca issuer) and `make ingress` first.
 
 > The install script was written without a running cluster and has not been run yet. The chart
 > renders with `helm template`, but check the first install (`kubectl -n artifact-keeper get pods`).
@@ -81,9 +81,9 @@ first install and kept on upgrades.
 
 ## Storage
 
-Artifacts use the `local-path` StorageClass (`AK_STORAGE_SIZE`, default 10Gi). It only offers
-`ReadWriteOnce`, so the backend runs with one replica. Scaling out needs a ReadWriteMany
-StorageClass or S3 object storage (Garage is available, see `docs/gitlab.md`).
+Artifacts use `WORKLOAD_STORAGE_CLASS` (default `cephfs`; `AK_STORAGE_SIZE`, default
+10Gi). The backend runs with one replica; scaling out needs RWX storage or S3
+object storage (Garage is available, see `docs/gitlab.md`).
 
 ## Optional components
 

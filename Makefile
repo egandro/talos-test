@@ -1,10 +1,14 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status pivot kind-delete download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token repair-proxmox-hack lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
+.PHONY: bootstrap bootstrap-status pivot kind-delete download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token repair-proxmox-hack lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
 
 # Full lab stack, in dependency order.
 all:
 	$(MAKE) cluster
+	$(MAKE) cephfs-token
+	$(MAKE) cephfs-csi
+	$(MAKE) proxmox-csi
+	$(MAKE) metallb
 	$(MAKE) cert-manager
 	$(MAKE) ingress
 	$(MAKE) monitoring
@@ -67,17 +71,29 @@ cephfs-token:
 cluster:
 	./scripts/cluster.sh
 
-pve-storage:
-	./scripts/install-pve-storage.sh
+cephfs-csi:
+	./scripts/install-cephfs-csi.sh
 
-pve-storage-remove:
-	./scripts/install-pve-storage.sh --uninstall
+cephfs-csi-remove:
+	./scripts/install-cephfs-csi.sh --uninstall
 
-pve-storage-test:
-	./scripts/install-pve-storage-test.sh
+metallb:
+	./scripts/install-metallb.sh
 
-pve-storage-test-remove:
-	./scripts/install-pve-storage-test.sh --uninstall
+metallb-remove:
+	./scripts/install-metallb.sh --uninstall
+
+proxmox-csi:
+	./scripts/install-proxmox-csi.sh
+
+proxmox-csi-remove:
+	./scripts/install-proxmox-csi.sh --uninstall
+
+proxmox-csi-test:
+	./scripts/install-proxmox-csi-test.sh
+
+proxmox-csi-test-remove:
+	./scripts/install-proxmox-csi-test.sh --uninstall
 
 pve2-local-test:
 	./scripts/install-pve2-local-test.sh

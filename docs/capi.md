@@ -72,5 +72,5 @@ What happens to a rescheduled pod's volume depends on the StorageClass:
 - `ceph-csi` CephFS: mounts on the new node directly, no node-bound attach
   (`docs/ceph.md`).
 - Proxmox `pve-storage`: reattached to the new node's VM after clearing any
-  stale node/VolumeAttachment (`docs/pve-storage.md`).
+  stale node/VolumeAttachment (`docs/proxmox-csi.md`).
 - `pve2-local-storage`: pinned to `zone=pve2`, stays `Pending` if pve2 is gone.

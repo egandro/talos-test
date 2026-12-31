@@ -45,26 +45,24 @@ is just a path inside that volume:
 
 1. A running Ceph cluster with CephFS (`ceph fs ls`, MON and MDS reachable from
    the Talos nodes).
-2. ceph-csi installed (CephFS driver): the upstream `cephfs/kubernetes` deploy
-   manifests or the ceph-csi Helm chart. It runs a controller Deployment and a
-   node-plugin DaemonSet; the node plugin mounts CephFS on the host, so its
-   namespace needs privileged Pod Security:
-   ```bash
-   kubectl --kubeconfig cluster/kubeconfig label namespace <ceph-csi-ns> \
-     pod-security.kubernetes.io/enforce=privileged --overwrite
-   ```
+2. ceph-csi installed (CephFS driver): `make cephfs-csi` installs the pinned
+   chart into `ceph-csi` (namespace privileged), creates the `cephfs`
+   StorageClass and marks it the default (`CEPHFS_DEFAULT_STORAGE_CLASS=true`).
+   It needs the CephX Secret from step 3 (`make cephfs-token`).
 3. A dedicated cephx user for Kubernetes, with caps limited to the intended
    filesystem/path (separate from Proxmox's Ceph user).
 
 Create/update it from `talos-test` (uses the `PROXMOX_*` SSH settings and
 `ceph fs authorize` on the PVE node; defaults to user `kubernetes`, path `/`,
-and applies the Secret with `cluster/kubeconfig`):
+and applies the Secret with `cluster/kubeconfig`), then install the driver:
 
 ```bash
 make cephfs-token
+make cephfs-csi
 # restrict to a path: CEPH_K8S_PATH=/foo make cephfs-token
 # rotate key: make cephfs-token ROTATE=1
 # remove user + Secret: make cephfs-token DELETE=1
+# remove driver + StorageClass: make cephfs-csi-remove
 ```
 
 That Secret uses `data` (base64) fields. A manual equivalent with `stringData`:
@@ -130,7 +128,8 @@ spec:
 
 ## Dynamic provisioning (StorageClass)
 
-To let Kubernetes create new CephFS subvolumes on demand:
+`make cephfs-csi` creates the default `cephfs` StorageClass (equivalent to the
+following). To configure it manually or add another:
 
 ```yaml
 apiVersion: storage.k8s.io/v1

@@ -18,16 +18,16 @@ grafana:
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:
-      - ${GRAFANA_HOST}
+      - grafana.lab.home.arpa
     path: /
     tls:
       - secretName: grafana-tls
         hosts:
-          - ${GRAFANA_HOST}
+          - grafana.lab.home.arpa
 
   persistence:
     enabled: true
-    storageClassName: local-path
+    storageClassName: cephfs
     accessModes:
       - ReadWriteOnce
     size: 2Gi
@@ -52,14 +52,14 @@ prometheus:
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:
-      - ${PROMETHEUS_HOST}
+      - prometheus.lab.home.arpa
     paths:
       - /
     pathType: Prefix
     tls:
       - secretName: prometheus-tls
         hosts:
-          - ${PROMETHEUS_HOST}
+          - prometheus.lab.home.arpa
 
   prometheusSpec:
     retention: 3d
@@ -79,7 +79,7 @@ prometheus:
       disableMountSubPath: true
       volumeClaimTemplate:
         spec:
-          storageClassName: local-path
+          storageClassName: cephfs
           accessModes:
             - ReadWriteOnce
           resources:
@@ -104,14 +104,14 @@ alertmanager:
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:
-      - ${ALERTMANAGER_HOST}
+      - alertmanager.lab.home.arpa
     paths:
       - /
     pathType: Prefix
     tls:
       - secretName: alertmanager-tls
         hosts:
-          - ${ALERTMANAGER_HOST}
+          - alertmanager.lab.home.arpa
 
   alertmanagerSpec:
     resources:
@@ -124,7 +124,7 @@ alertmanager:
     storage:
       volumeClaimTemplate:
         spec:
-          storageClassName: local-path
+          storageClassName: cephfs
           accessModes:
             - ReadWriteOnce
           resources:

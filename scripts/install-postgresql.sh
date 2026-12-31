@@ -20,8 +20,12 @@ POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-gitlab-postgres-changeme}"
 POSTGRES_ADMIN_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-postgres-admin-changeme}"
 POSTGRES_USER="${POSTGRES_USER:-gitlab}"
 POSTGRES_DATABASE="${POSTGRES_DATABASE:-gitlabhq_production}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
+RENDERED_DIR="$CLUSTER_DIR/rendered"
+VALUES_FILE="$RENDERED_DIR/postgresql-values.yaml"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -46,8 +50,9 @@ EOF
 fi
 
 [[ $# -eq 0 ]] || die "unknown argument: $1"
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
+
 
 kubectl create namespace "$DEPLOY_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
@@ -68,6 +73,7 @@ helm upgrade --install postgresql bitnami/postgresql \
   --namespace "$DEPLOY_NAMESPACE" \
   --version "$POSTGRES_CHART_VERSION" \
   --values "$root_dir/config/postgresql-values.yaml" \
+  --set primary.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 15m
 
 admin_password="$(kubectl -n "$DEPLOY_NAMESPACE" get secret/postgresql-auth \

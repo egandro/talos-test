@@ -382,9 +382,10 @@ spec:
 - Regular lab services currently using the `vmbr1` pool are
   unaffected.
 
-## Note on current automation
+## Current automation
 
-MetalLB is not installed by the CAPMOX `cluster` target yet. Install MetalLB
-and the lab pool manually (or via a future `make metallb` target) before using
-the pools above; the dedicated CAPMOX node groups and bridge permissions are
-not automated yet.
+`make metallb` installs MetalLB and the lab pool (`talos-pool` +
+`talos-l2`) on `vmbr1` (`eth1`); `make metallb-remove` removes it. The
+internal/external pools above are additional resources in `metallb-system`;
+the dedicated CAPMOX node groups and bridge permissions are not automated
+yet.

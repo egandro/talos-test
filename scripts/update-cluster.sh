@@ -60,6 +60,76 @@ esac
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Refuse Tuppr upgrades while a CAPI/TalosControlPlane rollout is still active.
+ensure_capi_stable() {
+  local ns="$1" reasons=""
+
+  if ! kubectl get crd machinedeployments.cluster.x-k8s.io >/dev/null 2>&1; then
+    return 0
+  fi
+  reasons="$(kubectl -n "$ns" get taloscontrolplanes -o json 2>/dev/null | jq -r '
+    .items[]? |
+    ([.status.conditions[]? | select(.type == "Ready") | .status] | first // "Unknown") as $ready |
+    ([.status.conditions[]? | select(.type == "MachinesSpecUpToDate") | .status] | first // "Unknown") as $uptodate |
+    ([.status.conditions[]? | select(.type == "Resized") | .status] | first // "True") as $resized |
+    select($ready != "True" or $uptodate != "True" or $resized != "True") |
+    "TalosControlPlane \(.metadata.name): Ready=\($ready) MachinesSpecUpToDate=\($uptodate) Resized=\($resized)"
+  ' 2>/dev/null || true)"
+  reasons+=$'\n'"$(kubectl -n "$ns" get machinedeployments -o json 2>/dev/null | jq -r '
+    .items[]? |
+    .metadata.name as $n |
+    (.status.conditions // []) as $c |
+    ([$c[] | select(.type == "MachinesUpToDate") | .status] | first // "Unknown") as $uptodate |
+    ([$c[] | select(.type == "RollingOut") | .status] | first // "False") as $rolling |
+    ([$c[] | select(.type == "ScalingUp") | .status] | first // "False") as $up |
+    ([$c[] | select(.type == "ScalingDown") | .status] | first // "False") as $down |
+    select($uptodate != "True" or $rolling == "True" or $up == "True" or $down == "True") |
+    "MachineDeployment \($n): MachinesUpToDate=\($uptodate) RollingOut=\($rolling) ScalingUp=\($up) ScalingDown=\($down)"
+  ' 2>/dev/null || true)"
+  reasons+=$'\n'"$(kubectl -n "$ns" get machines -o json 2>/dev/null | jq -r '
+    .items[]? |
+    .metadata.name as $n |
+    (if (.metadata.deletionTimestamp // "") != "" then "deleting" else "active" end) as $state |
+    ([.status.conditions[]? | select(.type == "Ready") | .status] | first // "Unknown") as $ready |
+    (.status.nodeRef.name // "") as $node |
+    select($state == "deleting" or $ready != "True" or $node == "") |
+    "Machine \($n): state=\($state) Ready=\($ready) node=\(if $node == "" then "<none>" else $node end)"
+  ' 2>/dev/null || true)"
+  reasons+=$'\n'"$(kubectl -n "$ns" get proxmoxmachines -o json 2>/dev/null | jq -r '
+    .items[]? | select((.metadata.deletionTimestamp // "") != "") |
+    "ProxmoxMachine \(.metadata.name): deleting"
+  ' 2>/dev/null || true)"
+  reasons="$(grep -v '^$' <<<"$reasons" || true)"
+  if [[ -n "$reasons" ]]; then
+    printf '%s\n' "$reasons" >&2
+    die "CAPI rollout is still in progress; wait for 'make bootstrap-k8s' / CAPI to settle before starting a Tuppr upgrade"
+  fi
+}
+
+# Refuse a CAPI node-version rollout while a Tuppr upgrade is active.
+ensure_no_tuppr_upgrade() {
+  local ns="$1" active=""
+  if kubectl get crd kubernetesupgrades.tuppr.home-operations.com >/dev/null 2>&1; then
+    active+="$(kubectl -n "$ns" get kubernetesupgrades -o json 2>/dev/null | jq -r '
+      .items[]? | (.status.phase // "") as $p |
+      select($p != "" and $p != "Completed" and $p != "Failed") |
+      "KubernetesUpgrade \(.metadata.name): phase=\($p)"
+    ' 2>/dev/null || true)"
+  fi
+  if kubectl get crd talosupgrades.tuppr.home-operations.com >/dev/null 2>&1; then
+    active+=$'\n'"$(kubectl -n "$ns" get talosupgrades -o json 2>/dev/null | jq -r '
+      .items[]? | (.status.phase // "") as $p |
+      select($p != "" and $p != "Completed" and $p != "Failed") |
+      "TalosUpgrade \(.metadata.name): phase=\($p)"
+    ' 2>/dev/null || true)"
+  fi
+  active="$(grep -v '^$' <<<"$active" || true)"
+  if [[ -n "$active" ]]; then
+    printf '%s\n' "$active" >&2
+    die "Tuppr upgrade is in progress; wait for it to finish before rolling CAPI nodes with bootstrap-k8s"
+  fi
+}
+
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
@@ -69,6 +139,7 @@ if [[ "$kind" == bootstrap-k8s ]]; then
   [[ "$version" == v* ]] || version="v$version"
   ns="${CAPMOX_NAMESPACE:-capi}"
 
+  ensure_no_tuppr_upgrade "${TUPPR_NAMESPACE:-system-upgrade}"
   kubectl get crd machinedeployments.cluster.x-k8s.io >/dev/null 2>&1 ||
     die "CAPI is not installed in the workload cluster yet; run 'make pivot' first"
   mapfile -t mds < <(kubectl -n "$ns" get machinedeployments -o name 2>/dev/null || true)
@@ -140,7 +211,14 @@ esac
 kubectl get crd "$crd" >/dev/null 2>&1 ||
   die "tuppr CRD $crd not found; run 'make tuppr' first"
 
+ensure_capi_stable "${CAPMOX_NAMESPACE:-capi}"
+
 if [[ "$kind" == kubernetes ]]; then
+  existing_phase="$(kubectl -n "$TUPPR_NAMESPACE" get kubernetesupgrade kubernetes -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  if [[ "$existing_phase" == "Failed" ]]; then
+    log "existing KubernetesUpgrade is Failed; recreating it"
+    kubectl -n "$TUPPR_NAMESPACE" delete kubernetesupgrade kubernetes --wait=true >/dev/null
+  fi
   log "applying KubernetesUpgrade kubernetes -> $version in $TUPPR_NAMESPACE"
   kubectl apply -f - <<EOF
 apiVersion: tuppr.home-operations.com/v1alpha1
@@ -162,6 +240,11 @@ EOF
   echo "Kubernetes bootstrap version instead of $version. Set it for future nodes with:"
   echo "  make bootstrap-k8s VERSION=$version"
 else
+  existing_phase="$(kubectl -n "$TUPPR_NAMESPACE" get talosupgrade cluster -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  if [[ "$existing_phase" == "Failed" ]]; then
+    log "existing TalosUpgrade is Failed; recreating it"
+    kubectl -n "$TUPPR_NAMESPACE" delete talosupgrade cluster --wait=true >/dev/null
+  fi
   log "applying TalosUpgrade cluster -> $version in $TUPPR_NAMESPACE"
   kubectl apply -f - <<EOF
 apiVersion: tuppr.home-operations.com/v1alpha1

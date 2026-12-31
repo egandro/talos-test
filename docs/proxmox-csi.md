@@ -9,7 +9,7 @@ storage `shared`.
 Run after the cluster exists (`cluster/kubeconfig` is ready):
 
 ```bash
-make pve-storage
+make proxmox-csi
 ```
 
 This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
@@ -52,7 +52,7 @@ change an existing disk).
 ## Test
 
 ```bash
-make pve-storage-test
+make proxmox-csi-test
 ```
 
 Deploys namespace `pve-storage-test` with:
@@ -79,7 +79,7 @@ written to the mount lives on that disk and persists across pod restarts.
 Remove the test:
 
 ```bash
-make pve-storage-test-remove
+make proxmox-csi-test-remove
 ```
 
 Deletes namespace `pve-storage-test`; because `reclaimPolicy: Delete`, the PV
@@ -127,7 +127,7 @@ storageClass:
 ```
 
 The nodes need matching `topology.kubernetes.io/region` and
-`topology.kubernetes.io/zone` labels (`make pve-storage` sets them for CAPMOX
+`topology.kubernetes.io/zone` labels (`make proxmox-csi` sets them for CAPMOX
 clusters; check with `kubectl get nodes -L topology.kubernetes.io/region,topology.kubernetes.io/zone`).
 
 ## Local-storage test on a pve2 node (`pve2-local-test`)
@@ -167,7 +167,7 @@ field); see [`capmox.md`](capmox.md#cpu-type-for-spawned-nodes).
 ## Uninstall
 
 ```bash
-make pve-storage-remove
+make proxmox-csi-remove
 ```
 
 Removes the Helm release, StorageClass and `csi-proxmox` namespace. The Proxmox

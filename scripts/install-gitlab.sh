@@ -24,6 +24,8 @@ GITLAB_DEPS_NAMESPACE="${GITLAB_DEPS_NAMESPACE:-gitlab-deps}"
 GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-gitlab-deps}"
 GITLAB_CHART_VERSION="${GITLAB_CHART_VERSION:-10.6.3}"
 GITLAB_ROOT_PASSWORD="${GITLAB_ROOT_PASSWORD:-LabGit2026!}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 GITLAB_SSH_PORT="${GITLAB_SSH_PORT:-10222}"
 GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
 REGISTRY_HOST="${REGISTRY_HOST:-registry.${LAB_DOMAIN:-lab.home.arpa}}"
@@ -41,7 +43,7 @@ GITLAB_DASHBOARD_FILE="$root_dir/config/grafana-dashboards/gitlab.json"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl envsubst curl; do
+for cmd in helm kubectl curl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
@@ -75,8 +77,8 @@ kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
   die "ingress-nginx not found; run 'make ingress' first"
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
 kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/postgresql-auth >/dev/null 2>&1 ||
   die "PostgreSQL secret not found; run 'make postgresql' first"
@@ -223,9 +225,7 @@ kubectl -n "$GITLAB_NAMESPACE" create secret generic gitlab-registry-storage \
   --from-literal=config="${registry_storage_config}" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
-mkdir -p "$RENDERED_DIR"
-envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \${NGINX_IP} \${GITLAB_DEPS_NAMESPACE} \${GARAGE_NAMESPACE}" \
-  < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
+VALUES_FILE="$root_dir/config/gitlab-values.yaml"
 
 log "installing GitLab CE $GITLAB_CHART_VERSION (registry enabled: $GITLAB_REGISTRY_ENABLED)"
 helm repo add gitlab https://charts.gitlab.io --force-update >/dev/null
@@ -236,6 +236,7 @@ helm upgrade --install gitlab gitlab/gitlab \
   --values "$VALUES_FILE" \
   --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --set global.registry.enabled="$GITLAB_REGISTRY_ENABLED" \
+  --set gitlab.gitaly.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --timeout 40m
 
 # Not 'helm --wait': Deployments have a hard 10m progress deadline that

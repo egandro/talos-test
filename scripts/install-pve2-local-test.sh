@@ -128,7 +128,7 @@ kubectl -n "$NAMESPACE" get cluster "$CLUSTER_NAME" >/dev/null 2>&1 ||
 kubectl -n "$NAMESPACE" get talosconfigtemplate "$BOOTSTRAP_TEMPLATE" >/dev/null 2>&1 ||
   die "TalosConfigTemplate $NAMESPACE/$BOOTSTRAP_TEMPLATE not found"
 kubectl -n csi-proxmox get deployment proxmox-csi-plugin-controller >/dev/null 2>&1 ||
-  die "Proxmox CSI plugin not installed; run 'make pve-storage' first"
+  die "Proxmox CSI plugin not installed; run 'make proxmox-csi' first"
 
 log "creating ProxmoxMachineTemplate + MachineDeployment for node on $PROXMOX_NODE"
 kubectl apply -f - <<EOF

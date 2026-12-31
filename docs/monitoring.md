@@ -2,8 +2,9 @@
 
 `make monitoring` installs `kube-prometheus-stack` (Prometheus, Grafana,
 Alertmanager, node-exporter and kube-state-metrics) into the `monitoring`
-namespace. `local-path-provisioner` is installed as the default StorageClass if
-the cluster has none.
+namespace. Payload PVCs use `WORKLOAD_STORAGE_CLASS` (default `cephfs`, installed by
+`make cephfs-csi`); `local-path-provisioner` is only installed as a fallback
+default if the cluster has no default StorageClass.
 
 All UIs use the existing ingress-nginx LoadBalancer on `vmbr1`:
 `172.16.173.222`.
@@ -81,12 +82,15 @@ this stack alone.
 
 ## Storage
 
-`local-path-provisioner` stores data on the node's EPHEMERAL partition under
-`/var/local-path-provisioner`:
+Prometheus, Grafana and Alertmanager PVCs use `WORKLOAD_STORAGE_CLASS`
+(default `cephfs`; Proxmox CSI `pve-storage` or `local-path` can be selected):
 
-- Prometheus: 10 Gi, 7 days / 8 GiB retention
+- Prometheus: 10 Gi, 3 days / 5 GiB retention
 - Grafana: 2 Gi
 - Alertmanager: 1 Gi
+
+`local-path-provisioner` (fallback only) stores data on the node's EPHEMERAL
+partition under `/var/local-path-provisioner` and is not node-independent.
 
 Prometheus uses `storageSpec.disableMountSubPath: true` because Talos's
 hostPath `subPath` handling currently mounts the wrong directory (the container
@@ -143,8 +147,8 @@ See [`grafana.md`](grafana.md) for:
 ```
 
 This removes the Helm release, the `monitoring` namespace, its PVCs and the
-Prometheus Operator CRDs. `local-path-provisioner` is kept because GitLab will
-use it. To remove it as well:
+Prometheus Operator CRDs. If the fallback `local-path-provisioner` was
+installed, remove it with:
 
 ```bash
 helm uninstall local-path-provisioner -n local-path-storage

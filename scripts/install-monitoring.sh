@@ -18,6 +18,8 @@ done
 MONITORING_NAMESPACE="${MONITORING_NAMESPACE:-monitoring}"
 KUBE_PROMETHEUS_STACK_VERSION="${KUBE_PROMETHEUS_STACK_VERSION:-94.5.0}"
 LOCAL_PATH_PROVISIONER_VERSION="${LOCAL_PATH_PROVISIONER_VERSION:-0.0.38}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 
 GRAFANA_HOST="${GRAFANA_HOST:-grafana.${LAB_DOMAIN:-lab.home.arpa}}"
 PROMETHEUS_HOST="${PROMETHEUS_HOST:-prometheus.${LAB_DOMAIN:-lab.home.arpa}}"
@@ -38,7 +40,7 @@ ROOT_CERT="$RENDERED_DIR/step-ca-roots.pem"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl envsubst curl tar; do
+for cmd in helm kubectl curl tar; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
@@ -74,7 +76,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
 
 Monitoring stack removed.
 
-local-path-provisioner was left installed because GitLab will use it later.
+local-path-provisioner was only installed as a fallback if no default StorageClass existed.
 To remove it as well:
 
   helm uninstall local-path-provisioner -n local-path-storage
@@ -88,6 +90,8 @@ kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
   die "ingress-nginx not found; run 'make ingress' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
 check_dns() {
   command -v dig >/dev/null 2>&1 || { log "dig not found; skipping DNS preflight"; return 0; }
@@ -171,8 +175,7 @@ kubectl -n "$MONITORING_NAMESPACE" create secret generic grafana-admin \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 mkdir -p "$RENDERED_DIR"
-envsubst '${GRAFANA_HOST} ${PROMETHEUS_HOST} ${ALERTMANAGER_HOST}' \
-  < "$root_dir/config/kube-prometheus-stack-values.yaml.tmpl" > "$VALUES_FILE"
+VALUES_FILE="$root_dir/config/kube-prometheus-stack-values.yaml"
 
 log "installing kube-prometheus-stack $KUBE_PROMETHEUS_STACK_VERSION"
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update >/dev/null
@@ -181,6 +184,9 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
   --namespace "$MONITORING_NAMESPACE" \
   --version "$KUBE_PROMETHEUS_STACK_VERSION" \
   --values "$VALUES_FILE" \
+  --set grafana.persistence.storageClassName="$WORKLOAD_STORAGE_CLASS" \
+  --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.storageClassName="$WORKLOAD_STORAGE_CLASS" \
+  --set alertmanager.alertmanagerSpec.storage.volumeClaimTemplate.spec.storageClassName="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 15m
 
 log "creating the ingress-nginx ServiceMonitor"

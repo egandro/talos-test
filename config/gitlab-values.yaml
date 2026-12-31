@@ -12,16 +12,16 @@ global:
   edition: ce
 
   hosts:
-    domain: ${LAB_DOMAIN}
+    domain: lab.home.arpa
     https: true
     gitlab:
-      name: ${GITLAB_HOST}
+      name: gitlab.lab.home.arpa
     registry:
-      name: ${REGISTRY_HOST}
-    ssh: ${GITLAB_HOST}
+      name: registry.lab.home.arpa
+    ssh: gitlab.lab.home.arpa
 
   shell:
-    port: ${GITLAB_SSH_PORT}
+    port: 10222
 
   ingress:
     enabled: true
@@ -61,7 +61,7 @@ global:
     enabled: false
 
   psql:
-    host: postgresql.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local
+    host: postgresql.gitlab-deps.svc.cluster.local
     port: 5432
     username: gitlab
     database: gitlabhq_production
@@ -71,7 +71,7 @@ global:
       useSecret: true
 
   redis:
-    host: valkey-master.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local
+    host: valkey-master.gitlab-deps.svc.cluster.local
     port: 6379
     auth:
       enabled: true
@@ -206,7 +206,7 @@ gitlab:
   gitaly:
     persistence:
       size: 10Gi
-      storageClass: local-path
+      storageClass: cephfs
     resources:
       requests:
         cpu: 100m
@@ -233,7 +233,7 @@ gitlab:
       type: LoadBalancer
       annotations:
         metallb.io/allow-shared-ip: nginx
-        metallb.io/loadBalancerIPs: ${NGINX_IP}
+        metallb.io/loadBalancerIPs: 172.16.173.222
     metrics:
       enabled: true
       serviceMonitor:

@@ -25,6 +25,7 @@ AK_HOST="${AK_HOST:-artifacts.${LAB_DOMAIN:-lab.home.arpa}}"
 AK_ADMIN_PASSWORD="${AK_ADMIN_PASSWORD:-LabArtifactKeeper2026!}"
 AK_ADMIN_SECRET="${AK_ADMIN_SECRET:-ak-admin-credentials}"
 AK_STORAGE_SIZE="${AK_STORAGE_SIZE:-10Gi}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
 AK_OPENSEARCH="${AK_OPENSEARCH:-false}"
 AK_SCANNING="${AK_SCANNING:-false}"
 AK_SERVICEMONITOR="${AK_SERVICEMONITOR:-true}"
@@ -34,7 +35,7 @@ AK_DB_NAME="${AK_DB_NAME:-artifact_keeper}"
 AK_DB_USER="${AK_DB_USER:-artifact_keeper}"
 NGINX_IP="${NGINX_IP:-172.16.173.222}"
 RELEASE=artifact-keeper
-export AK_NAMESPACE AK_HOST AK_ADMIN_SECRET AK_STORAGE_SIZE AK_OPENSEARCH AK_SCANNING \
+export AK_NAMESPACE AK_HOST AK_ADMIN_SECRET AK_STORAGE_SIZE AK_OPENSEARCH AK_SCANNING WORKLOAD_STORAGE_CLASS \
   AK_SERVICEMONITOR AK_DB_NAMESPACE AK_DB_NAME AK_DB_USER
 
 CLUSTER_DIR="$root_dir/cluster"
@@ -44,7 +45,7 @@ RENDERED_DIR="$CLUSTER_DIR/rendered"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl envsubst openssl; do
+for cmd in helm kubectl openssl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
@@ -73,8 +74,8 @@ if [[ "${1:-}" == "--uninstall" ]]; then
 fi
 [[ $# -eq 0 ]] || die "unknown argument: $1"
 
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n "$AK_DB_NAMESPACE" get pod/postgresql-0 >/dev/null 2>&1 ||
@@ -116,15 +117,14 @@ kubectl -n "$AK_NAMESPACE" create secret generic "$AK_ADMIN_SECRET" \
 log "installing artifact-keeper chart $AK_CHART_VERSION (https://$AK_HOST)"
 helm repo add artifact-keeper https://artifact-keeper.github.io/artifact-keeper-iac/ --force-update >/dev/null
 helm repo update artifact-keeper >/dev/null
-mkdir -p "$RENDERED_DIR"
-envsubst '${AK_HOST} ${AK_ADMIN_SECRET} ${AK_STORAGE_SIZE} ${AK_OPENSEARCH} ${AK_SCANNING} ${AK_SERVICEMONITOR} ${AK_DB_NAMESPACE} ${AK_DB_NAME} ${AK_DB_USER}' \
-  < "$root_dir/config/artifact-keeper-values.yaml.tmpl" > "$RENDERED_DIR/artifact-keeper-values.yaml"
+
 # The chart generates the JWT secret on first install and keeps it on upgrades.
 helm upgrade --install "$RELEASE" artifact-keeper/artifact-keeper \
   --namespace "$AK_NAMESPACE" \
   --version "$AK_CHART_VERSION" \
-  -f "$RENDERED_DIR/artifact-keeper-values.yaml" \
+  -f "$root_dir/config/artifact-keeper-values.yaml" \
   --set-string externalDatabase.password="$db_password" \
+  --set backend.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 15m
 
 log "waiting for the TLS certificate"

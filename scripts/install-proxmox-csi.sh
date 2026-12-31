@@ -131,4 +131,4 @@ kubectl -n "$CSI_NAMESPACE" get pods
 kubectl get storageclass "$CSI_STORAGE_CLASS"
 echo
 echo "StorageClass '$CSI_STORAGE_CLASS' is ready (Proxmox storage: $CSI_STORAGE)."
-echo "Try it with: make pve-storage-test"
+echo "Try it with: make proxmox-csi-test"

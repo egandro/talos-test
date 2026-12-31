@@ -150,24 +150,32 @@ machine-config patching), watching rollouts, and versioning notes.
 
 Install after the cluster exists (`cluster/kubeconfig`):
 
+Storage (`cephfs-token` + `cephfs-csi`) is installed **before** `cert-manager`; the
+Makefile `all` target follows this order.
+
 ```bash
+make cephfs-token  # CephX user/key + cephfs-secret (ceph-csi)
+make cephfs-csi    # ceph-csi CephFS driver + default StorageClass cephfs
+make proxmox-csi   # optional Proxmox CSI plugin + pve-storage StorageClass
+make metallb       # MetalLB L2 pool 172.16.173.222-224 on vmbr1
 make cert-manager  # install cert-manager with the step-ca ACME issuer
 make ingress       # install ingress-nginx
 make nginx-demo    # deploy a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
 make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
 make metrics-server # install metrics-server for kubectl top / HPA
-make pve-storage   # Proxmox CSI plugin + pve-storage StorageClass
-make cephfs-token  # ceph-csi CephX user/key + Secret (optional CephFS storage)
 make postgresql    # external PostgreSQL for GitLab
 make valkey        # external Valkey for GitLab
 make garage        # external Garage S3 storage for GitLab
 make garage-token  # print the Garage web admin token
 make gitlab        # install GitLab CE and its container registry
 make gitlab-admin  # create the labadmin GitLab admin user
+make gitlab-monitoring
 make gitlab-runner # default GitLab Runner (tag: default)
 make gitlab-runner-fastlane  # fastlane runner + dedicated CAPI node group
 make gitlab-runner-airgap    # airgap runner + NetworkPolicy + dedicated node group
+make gitlab-runner-monitoring
+make gitlab-runner-tags
 ```
 
 See the sections below for details on each component.
@@ -204,10 +212,13 @@ Add the DNS records above before running `make monitoring`: step-ca needs
 to resolve these names for the ACME HTTP-01 challenge. Certificates are issued
 by the `step-ca-acme` ClusterIssuer.
 
-The script installs `local-path-provisioner` as the default StorageClass if the
-cluster has none. Prometheus keeps 7 days / 8 GiB in a 10 Gi volume, Grafana
-uses 2 Gi and Alertmanager 1 Gi. Local storage is node-local; GitLab's Gitaly
-and database volumes use the same class, while GitLab objects live in Garage.
+Payload PVCs use `WORKLOAD_STORAGE_CLASS` (default `cephfs` — the CephFS CSI
+StorageClass installed by `make cephfs-csi`). The script only installs
+`local-path-provisioner` as a fallback default if no default StorageClass
+exists; local-path is node-local and not recommended for persistent data.
+Prometheus keeps 3 days / 5 GiB in a 10 Gi volume, Grafana uses 2 Gi and
+Alertmanager 1 Gi. GitLab's Gitaly/database volumes use the same class, while
+GitLab objects live in Garage.
 
 Prometheus is configured to discover ServiceMonitors, PodMonitors, ScrapeConfigs
 and PrometheusRules in all namespaces. Grafana's dashboard sidecar also searches
@@ -239,14 +250,36 @@ Remove the stack with:
 ./scripts/install-monitoring.sh --uninstall
 ```
 
-`local-path-provisioner` is kept because GitLab will use it.
-
 `make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
 and Freelens pod metrics.
 
 ## Storage
 
-### Proxmox CSI storage (`pve-storage`)
+### CephFS CSI (`cephfs`, default)
+
+```bash
+make cephfs-token  # CephX user kubernetes + cephfs-secret (ROTATE=1, DELETE=1)
+make cephfs-csi    # ceph-csi CephFS driver + default StorageClass cephfs
+```
+
+`cephfs` becomes the default StorageClass (`provisioner: cephfs.csi.ceph.com`,
+dynamic subvolumes on CephFS `cephfs`, `WORKLOAD_STORAGE_CLASS=cephfs` for all
+payloads). The CephFS data is mounted directly by ceph-csi on the same CephFS
+volume Proxmox uses for its `cephfs` storage (bypassing the Proxmox UI/storage
+API). Remove with `make cephfs-csi-remove`; `make cephfs-token DELETE=1` removes
+the CephX user and Secret. See [`docs/ceph.md`](docs/ceph.md) for static PV,
+dynamic StorageClass, placement details, and coexistence notes.
+
+### MetalLB
+
+`make metallb` installs MetalLB and the L2 pool `172.16.173.222-224` on
+`vmbr1` (`eth1`); `make metallb-remove` removes it. Needs no cert-manager and
+must run before `make ingress`.
+
+### Proxmox CSI storage (`pve-storage`, optional)
+
+Not the default when CephFS CSI is used; install for Proxmox `shared` VM-disk
+PVCs alongside CephFS.
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
 and creates a StorageClass named `pve-storage` backed by Proxmox storage `shared`.
@@ -255,8 +288,8 @@ it reuses `PROXMOX_URL`/`PROXMOX_TOKEN`/`PROXMOX_SECRET` from `.env`, labels the
 nodes for the `lab` region (and CAPMOX Proxmox zones), and installs the chart.
 
 ```bash
-make pve-storage       # install CSI plugin + pve-storage StorageClass
-make pve-storage-test  # deploy tiny nginx hello-world on a 1Gi pve-storage PVC
+make proxmox-csi       # install CSI plugin + pve-storage StorageClass
+make proxmox-csi-test  # deploy tiny nginx hello-world on a 1Gi pve-storage PVC
 ```
 
 The test creates namespace `pve-storage-test` with a 1Gi PVC (`hello-data`), a
@@ -284,7 +317,7 @@ New volumes default to `storageFormat: qcow2`, `ssd: "true"` and `discard: "on"`
 Remove the test and its volume:
 
 ```bash
-make pve-storage-test-remove
+make proxmox-csi-test-remove
 # equivalent:
 kubectl delete namespace pve-storage-test
 ```
@@ -292,7 +325,7 @@ kubectl delete namespace pve-storage-test
 Remove the CSI plugin and StorageClass (the Proxmox token/user is kept):
 
 ```bash
-make pve-storage-remove
+make proxmox-csi-remove
 ```
 
 Settings are in `env.sample` (`PROXMOX_CSI_VERSION`, `PROXMOX_CSI_STORAGE`,
@@ -310,14 +343,10 @@ make pve2-local-test         # spawn node + StorageClass + nginx test
 make pve2-local-test-remove  # remove nginx/PVC/disk + StorageClass + node
 ```
 
-See [`docs/pve-storage.md`](docs/pve-storage.md) for full details on the
+See [`docs/proxmox-csi.md`](docs/proxmox-csi.md) for full details on the
 StorageClass parameters, tests, and uninstall, [`docs/capmox.md`](docs/capmox.md)
 for CAPMOX CPU-type/template notes, and [`docs/ceph.md`](docs/ceph.md) for
 direct CephFS access from Kubernetes via ceph-csi.
-
-### CephFS (`ceph-csi`)
-
-`make cephfs-token` creates the CephX user/key (`kubernetes`, path `/`) and applies the `cephfs-secret` Kubernetes Secret; `make cephfs-token ROTATE=1` rotates it, `DELETE=1` removes user + Secret. The CephFS data is mounted directly by ceph-csi on the same CephFS volume Proxmox uses for its `cephfs` storage (bypassing the Proxmox UI/storage API). See [`docs/ceph.md`](docs/ceph.md) for static PV, dynamic StorageClass, placement details, and the `pve-storage` coexistence notes.
 
 ## GitLab CE
 

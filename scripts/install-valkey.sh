@@ -17,8 +17,12 @@ done
 DEPLOY_NAMESPACE="${GITLAB_DEPS_NAMESPACE:-gitlab-deps}"
 VALKEY_CHART_VERSION="${VALKEY_CHART_VERSION:-0.3.18}"
 VALKEY_PASSWORD="${VALKEY_PASSWORD:-gitlab-valkey-changeme}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
+RENDERED_DIR="$CLUSTER_DIR/rendered"
+VALUES_FILE="$RENDERED_DIR/valkey-values.yaml"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -43,8 +47,9 @@ EOF
 fi
 
 [[ $# -eq 0 ]] || die "unknown argument: $1"
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
+
 
 kubectl create namespace "$DEPLOY_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
@@ -64,6 +69,7 @@ helm upgrade --install valkey bitnami/valkey \
   --namespace "$DEPLOY_NAMESPACE" \
   --version "$VALKEY_CHART_VERSION" \
   --values "$root_dir/config/valkey-values.yaml" \
+  --set master.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 10m
 
 cat <<EOF

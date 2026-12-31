@@ -12,11 +12,11 @@ backend:
   environmentSecrets:
     - name: ADMIN_PASSWORD
       secretKeyRef:
-        name: ${AK_ADMIN_SECRET}
+        name: ak-admin-credentials
         key: ADMIN_PASSWORD
   persistence:
-    size: "${AK_STORAGE_SIZE}"
-    storageClass: local-path
+    size: "10Gi"
+    storageClass: cephfs
   scanWorkspace:
     size: 2Gi
   # The chart mounts the storage volume with subPath (/data/storage, /data/backups, ...). On the
@@ -42,26 +42,26 @@ backend:
 postgres:
   enabled: false
 externalDatabase:
-  host: postgresql.${AK_DB_NAMESPACE}.svc.cluster.local
+  host: postgresql.gitlab-deps.svc.cluster.local
   port: 5432
-  username: ${AK_DB_USER}
-  database: ${AK_DB_NAME}
+  username: artifact_keeper
+  database: artifact_keeper
 
 # Heavy optional components are off in the lab: full-text search, vulnerability scanning
 # and SBOM analysis. Switch them on in .env (AK_OPENSEARCH, AK_SCANNING) if needed.
 opensearch:
-  enabled: ${AK_OPENSEARCH}
+  enabled: false
 trivy:
-  enabled: ${AK_SCANNING}
+  enabled: false
 scannerAdapter:
-  enabled: ${AK_SCANNING}
+  enabled: false
 dependencyTrack:
   enabled: false
 
 ingress:
   enabled: true
   className: nginx
-  host: ${AK_HOST}
+  host: artifacts.lab.home.arpa
   annotations:
     cert-manager.io/cluster-issuer: step-ca-acme
   tls:
@@ -70,7 +70,7 @@ ingress:
 
 # Scraped by the Prometheus from make monitoring (it selects all ServiceMonitors).
 serviceMonitor:
-  enabled: ${AK_SERVICEMONITOR}
+  enabled: true
 
 # The chart's NetworkPolicies restrict egress; the lab backend must reach PostgreSQL in
 # gitlab-deps, so they are off (the lab has no other policies on this namespace).

@@ -12,10 +12,10 @@ deployment:
 persistence:
   enabled: true
   meta:
-    storageClass: local-path
+    storageClass: cephfs
     size: 1Gi
   data:
-    storageClass: local-path
+    storageClass: cephfs
     size: 10Gi
 
 resources:

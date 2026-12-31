@@ -53,7 +53,7 @@ if [[ "$mode" == uninstall ]]; then
 fi
 
 kubectl get storageclass "$STORAGE_CLASS" >/dev/null 2>&1 ||
-  die "StorageClass '$STORAGE_CLASS' not found; run 'make pve-storage' first"
+  die "StorageClass '$STORAGE_CLASS' not found; run 'make proxmox-csi' first"
 
 log "deploying $TEST_NAMESPACE (PVC ${TEST_PVC_SIZE} on ${STORAGE_CLASS})"
 kubectl apply -f - <<EOF
@@ -150,4 +150,4 @@ echo "View it locally with:"
 echo "  kubectl --kubeconfig $KUBECONFIG_FILE -n $TEST_NAMESPACE port-forward svc/pve-storage-test 8080:80"
 echo "  curl http://localhost:8080"
 echo
-echo "Remove the test with: make pve-storage-test-remove"
+echo "Remove the test with: make proxmox-csi-test-remove"
