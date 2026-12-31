@@ -212,7 +212,7 @@ make cephfs-token  # CephX user/key + cephfs-secret (ceph-csi)
 make cephfs-csi    # ceph-csi CephFS driver + default StorageClass cephfs
 make proxmox-csi   # optional Proxmox CSI plugin + pve-storage StorageClass
 make metallb       # MetalLB L2 pool 172.16.173.222-224 on vmbr1
-make cert-manager  # install cert-manager with the step-ca ACME issuer
+make cert-manager  # reuse clusterctl cert-manager + create step-ca ACME issuer
 make ingress       # install ingress-nginx
 make nginx-demo    # deploy a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
@@ -225,21 +225,24 @@ make garage-token  # print the Garage web admin token
 make gitlab        # install GitLab CE and its container registry
 make gitlab-admin  # create the labadmin GitLab admin user
 make gitlab-monitoring
-make gitlab-runner # default GitLab Runner (tag: default)
-make gitlab-runner-fastlane  # fastlane runner + dedicated CAPI node group
-make gitlab-runner-airgap    # airgap runner + NetworkPolicy + dedicated node group
-make gitlab-runner-monitoring
-make gitlab-runner-tags
+make gitlab-runner            # default GitLab Runner (tag: default)
+make gitlab-runner-monitoring # GitLab Runner Grafana dashboard
+make gitlab-runner-queue-monitoring # pending/tagged CI job exporter + dashboards
+make gitlab-runner-fastlane   # fastlane runner + dedicated CAPI node group
+make gitlab-runner-airgap     # airgap runner + NetworkPolicy + dedicated node group
 ```
 
 See the sections below for details on each component.
 
 ## TLS
 
-`make cert-manager` installs cert-manager and creates the `step-ca-acme`
-ClusterIssuer. It also adds the `acme` provisioner to step-ca if it is missing
-(using `STEPCA_PASSWORD` from `.env`) and forwards `lab.home.arpa` DNS lookups
-to the lab dnsmasq.
+`clusterctl init` already installs cert-manager (non-Helm, tied to the CAPI
+version). `make cert-manager` reuses that installation instead of fighting its
+Helm ownership, creates the `step-ca-acme` ClusterIssuer, adds the `acme`
+provisioner to step-ca if it is missing (using `STEPCA_PASSWORD` from `.env`),
+and forwards `lab.home.arpa` DNS lookups to the lab dnsmasq. It only installs
+cert-manager via Helm if none exists; keep `CERT_MANAGER_VERSION` aligned with
+CAPI's bundled cert-manager version.
 
 `make ingress` installs ingress-nginx with its LoadBalancer pinned to
 `172.16.173.222`, and `make nginx-demo` deploys a demo nginx at `https://nginx.lab.home.arpa` with a

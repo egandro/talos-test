@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status bootstrap-delete cluster-status pivot download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
+.PHONY: bootstrap bootstrap-status bootstrap-delete cluster-status pivot download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
 
 # Full lab stack, in dependency order.
 all:
@@ -21,10 +21,10 @@ all:
 	$(MAKE) gitlab-admin
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
+	$(MAKE) gitlab-runner-monitoring
+	$(MAKE) gitlab-runner-queue-monitoring
 	$(MAKE) gitlab-runner-fastlane
 	$(MAKE) gitlab-runner-airgap
-	$(MAKE) gitlab-runner-monitoring
-	$(MAKE) gitlab-runner-tags
 
 # CAPMOX bootstrap cluster (temporary kind cluster + clusterctl pivot).
 bootstrap:
@@ -175,12 +175,12 @@ gitlab-runner:
 gitlab-runner-monitoring:
 	./scripts/install-gitlab-runner-monitoring.sh
 
-# Custom dashboard + exporter + alert for pending CI jobs per runner tag (dashboards/gitlab-runner-tags).
-gitlab-runner-tags:
-	$(MAKE) -C dashboards/gitlab-runner-tags install
+# Custom dashboard + exporter + alert for pending CI jobs per runner tag (dashboards/gitlab-runner-queue-monitoring).
+gitlab-runner-queue-monitoring:
+	$(MAKE) -C dashboards/gitlab-runner-queue-monitoring install
 
-gitlab-runner-tags-remove:
-	$(MAKE) -C dashboards/gitlab-runner-tags uninstall
+gitlab-runner-queue-monitoring-remove:
+	$(MAKE) -C dashboards/gitlab-runner-queue-monitoring uninstall
 
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh

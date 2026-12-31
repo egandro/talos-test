@@ -30,3 +30,14 @@ PVE2_LOCAL_TEST_TEMPLATE_VMID=9001
 ```
 
 No post-create VM config override or SSH access to Proxmox is needed.
+
+
+## cert-manager ownership
+
+`clusterctl init` installs cert-manager in the workload cluster without Helm
+ownership metadata. `make cert-manager` detects and reuses that installation
+(waiting for its deployments to be Ready), creates the `step-ca-acme`
+`ClusterIssuer`, configures CoreDNS lab forwarding, and only falls back to a
+Helm install if cert-manager is absent. Keep `CERT_MANAGER_VERSION` aligned with
+CAPI's bundled cert-manager version; do not try to `helm upgrade`/adopt the
+clusterctl-managed release.

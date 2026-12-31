@@ -1,4 +1,4 @@
-# gitlab-runner-tags
+# gitlab-runner-queue-monitoring
 
 Makes **CI jobs that wait for a runner** visible in Grafana, grouped by tag
 set, and flags jobs whose tags **no runner supports**.
@@ -28,8 +28,8 @@ own metrics says *which tag* was asked for, so this adds that.
 ## Install / remove
 
 ```bash
-make install     # here, or `make gitlab-runner-tags` from talos-test/
-make uninstall   # or `make gitlab-runner-tags-remove`; also deletes the GitLab token
+make install     # here, or `make gitlab-runner-queue-monitoring` from talos-test/
+make uninstall   # or `make gitlab-runner-queue-monitoring-remove`; also deletes the GitLab token
 make status      # what is deployed
 make logs        # exporter log (errors show up here)
 make metrics     # print the raw metrics
@@ -96,5 +96,5 @@ CronJob has none between runs.
 | `exporter/exporter.py` | the exporter |
 | `k8s/exporter.yaml` | Deployment, Service, ServiceMonitor (namespace `gitlab`) |
 | `k8s/alerts.yaml` | PrometheusRule |
-| `dashboards/gitlab-runner-tags.json` | Grafana dashboard |
+| `dashboards/gitlab-runner-queue-monitoring.json` | Grafana dashboard |
 | `scripts/token.sh` | create/remove the API token Secret |

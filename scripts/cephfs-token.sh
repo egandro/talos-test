@@ -76,6 +76,9 @@ if ! authorize_out="$(pve_ssh "ceph fs authorize $q_fs $q_client $q_path rw 2>&1
   printf '%s\n' "$authorize_out" >&2
   die "ceph fs authorize failed"
 fi
+# ceph-csi subvolume operations also need mgr rw and metadata pool access.
+pve_ssh "ceph auth caps $q_client mon 'allow r' mgr 'allow rw' mds 'allow rw fsname=$CEPHFS_NAME' osd 'allow rw tag cephfs metadata=$CEPHFS_NAME, allow rw tag cephfs data=$CEPHFS_NAME'" >/dev/null ||
+  die "ceph auth caps failed for $q_user"
 key="$(pve_ssh "ceph auth get-key $q_client" | tr -d '\r\n')"
 [[ -n "$key" ]] || die "ceph auth get-key returned no key for $q_user"
 

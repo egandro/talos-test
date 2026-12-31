@@ -24,7 +24,7 @@ install:
 	  --dry-run=client -o yaml | $(K) apply -f -
 	envsubst '$$EXPORTER_IMAGE $$GITLAB_EXTERNAL_URL' < k8s/exporter.yaml | $(K) apply -f -
 	$(K) apply -f k8s/alerts.yaml
-	$(K) create configmap gitlab-runner-tags-dashboard --from-file=gitlab-runner-tags.json=dashboards/gitlab-runner-tags.json \
+	$(K) create configmap gitlab-runner-tags-dashboard --from-file=gitlab-runner-queue-monitoring.json=dashboards/gitlab-runner-queue-monitoring.json \
 	  --dry-run=client -o yaml | $(K) apply -f -
 	$(K) label configmap gitlab-runner-tags-dashboard grafana_dashboard=1 --overwrite
 	$(K) rollout restart deployment/gitlab-runner-tags-exporter

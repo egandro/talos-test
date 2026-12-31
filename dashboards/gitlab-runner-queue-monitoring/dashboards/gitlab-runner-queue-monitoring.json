@@ -1,6 +1,6 @@
 {
-  "uid": "gitlab-runner-tags",
-  "title": "GitLab CI Runner Tags",
+  "uid": "gitlab-runner-queue-monitoring",
+  "title": "GitLab Runner Queue Monitoring",
   "description": "CI jobs waiting for a runner, grouped by RUNNER TAGS (the tags: keyword in .gitlab-ci.yml, not git tags). Created by Claude (AI) for the talos-test lab; data is polled, not live.",
   "tags": [
     "GitLab",

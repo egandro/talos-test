@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Install cert-manager and configure it to use the lab step-ca ACME issuer.
+# Configure cert-manager to use the lab step-ca ACME issuer.
+# clusterctl init normally provides cert-manager; reuse it when present (non-Helm),
+# otherwise install it via Helm.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,14 +81,30 @@ ${LAB_DOMAIN}:53 {
 
 ensure_lab_dns
 
-log "installing cert-manager $CERT_MANAGER_VERSION"
-helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
-helm repo update jetstack >/dev/null
-helm upgrade --install cert-manager jetstack/cert-manager \
-  --namespace cert-manager --create-namespace \
-  --version "$CERT_MANAGER_VERSION" \
-  --values "$root_dir/config/cert-manager-values.yaml" \
-  --wait --timeout 10m
+if helm -n cert-manager status cert-manager >/dev/null 2>&1; then
+  log "upgrading Helm-managed cert-manager $CERT_MANAGER_VERSION"
+  helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
+  helm repo update jetstack >/dev/null
+  helm upgrade --install cert-manager jetstack/cert-manager \
+    --namespace cert-manager --create-namespace \
+    --version "$CERT_MANAGER_VERSION" \
+    --values "$root_dir/config/cert-manager-values.yaml" \
+    --wait --timeout 10m
+elif kubectl -n cert-manager get deployment cert-manager >/dev/null 2>&1; then
+  log "cert-manager is already installed (not Helm-managed, e.g. by clusterctl); reusing it"
+  kubectl -n cert-manager rollout status deployment/cert-manager --timeout=5m >/dev/null
+  kubectl -n cert-manager rollout status deployment/cert-manager-webhook --timeout=5m >/dev/null
+  kubectl -n cert-manager rollout status deployment/cert-manager-cainjector --timeout=5m >/dev/null
+else
+  log "installing cert-manager $CERT_MANAGER_VERSION"
+  helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
+  helm repo update jetstack >/dev/null
+  helm upgrade --install cert-manager jetstack/cert-manager \
+    --namespace cert-manager --create-namespace \
+    --version "$CERT_MANAGER_VERSION" \
+    --values "$root_dir/config/cert-manager-values.yaml" \
+    --wait --timeout 10m
+fi
 
 kubectl wait --for=condition=Established \
   crd/clusterissuers.cert-manager.io --timeout=120s >/dev/null
