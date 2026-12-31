@@ -20,8 +20,9 @@ done
 [[ -z "$registry_flag_from_caller" ]] || GITLAB_REGISTRY_ENABLED="$registry_flag_from_caller"
 
 GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-gitlab}"
-GITLAB_DEPS_NAMESPACE="${GITLAB_DEPS_NAMESPACE:-gitlab-deps}"
-GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-gitlab-deps}"
+POSTGRES_NAMESPACE="${POSTGRES_NAMESPACE:-postgresql}"
+VALKEY_NAMESPACE="${VALKEY_NAMESPACE:-valkey}"
+GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-garage}"
 GITLAB_CHART_VERSION="${GITLAB_CHART_VERSION:-10.6.3}"
 GITLAB_ROOT_PASSWORD="${GITLAB_ROOT_PASSWORD:-LabGit2026!}"
 WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
@@ -80,9 +81,9 @@ kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
 kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
   die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
-kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/postgresql-auth >/dev/null 2>&1 ||
+kubectl -n "$POSTGRES_NAMESPACE" get secret/postgresql-auth >/dev/null 2>&1 ||
   die "PostgreSQL secret not found; run 'make postgresql' first"
-kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/valkey-auth >/dev/null 2>&1 ||
+kubectl -n "$VALKEY_NAMESPACE" get secret/valkey-auth >/dev/null 2>&1 ||
   die "Valkey secret not found; run 'make valkey' first"
 kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-credentials >/dev/null 2>&1 ||
   die "Garage credentials not found; run 'make garage' first"
@@ -91,9 +92,9 @@ if (( ${#GITLAB_ROOT_PASSWORD} < 8 )) || [[ "${GITLAB_ROOT_PASSWORD,,}" == *root
   die "GitLab rejects the requested root password: it must be at least 8 characters and must not contain the username 'root'. Set GITLAB_ROOT_PASSWORD to a valid value, for example: openssl rand -base64 24"
 fi
 
-postgres_password="$(kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/postgresql-auth \
+postgres_password="$(kubectl -n "$POSTGRES_NAMESPACE" get secret/postgresql-auth \
   -o jsonpath='{.data.password}' | base64 -d)"
-valkey_password="$(kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/valkey-auth \
+valkey_password="$(kubectl -n "$VALKEY_NAMESPACE" get secret/valkey-auth \
   -o jsonpath='{.data.valkey-password}' | base64 -d)"
 garage_access_key="$(kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-credentials \
   -o jsonpath='{.data.access-key}' | base64 -d)"
@@ -236,6 +237,8 @@ helm upgrade --install gitlab gitlab/gitlab \
   --values "$VALUES_FILE" \
   --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --set global.registry.enabled="$GITLAB_REGISTRY_ENABLED" \
+  --set global.psql.host="postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local" \
+  --set global.redis.host="valkey-master.${VALKEY_NAMESPACE}.svc.cluster.local" \
   --set gitlab.gitaly.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --timeout 40m
 
@@ -342,8 +345,8 @@ GitLab CE is ready.
 
 External services:
 
-  PostgreSQL: postgresql.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local:5432
-  Valkey:     valkey-master.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local:6379
+  PostgreSQL: postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local:5432
+  Valkey:     valkey-master.${VALKEY_NAMESPACE}.svc.cluster.local:6379
   Garage:     http://garage.${GARAGE_NAMESPACE}.svc.cluster.local:3900
 
 The hostnames already resolve to ${NGINX_IP} on vmbr1:

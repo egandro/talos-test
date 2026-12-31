@@ -160,7 +160,8 @@ garage:
 	./scripts/install-garage.sh
 
 garage-token:
-	kubectl -n gitlab-deps get secret garage-admin-token \
+	@set -a; [ ! -f .env ] || . ./.env; set +a; \
+	kubectl -n "$${GARAGE_NAMESPACE:-garage}" get secret garage-admin-token \
 	  -o jsonpath='{.data.admin-token}' | base64 -d; echo
 
 gitlab:
@@ -253,7 +254,7 @@ cluster-use-gitlab-registry:
 #   make nodegroup-create GROUP=fastlane [COUNT=3]
 #   make nodegroup-drop   GROUP=fastlane
 #   make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=fastlane
-# fastlane-* and airgap-* below are shortcuts for the two defined groups.
+# fastlane-* below are shortcuts for the fastlane group.
 
 nodegroup-create:
 	./scripts/nodegroup.sh $(GROUP) create $(COUNT)
@@ -270,7 +271,7 @@ nodegroup-taint:
 nodegroup-prune:
 	./scripts/nodegroup.sh $(GROUP) prune
 
-NODEGROUPS := fastlane airgap
+NODEGROUPS := fastlane
 define NODEGROUP_SHORTCUTS
 .PHONY: $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune
 $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
@@ -279,12 +280,12 @@ endef
 $(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
 
 # GitLab Runner test flavors: fastlane (dedicated nodes) and airgap (NetworkPolicy).
-# Part of "all"; they create their node group if it does not exist yet.
+# Part of "all"; fastlane creates its node group if it does not exist yet.
 gitlab-runner-fastlane:
 	./scripts/install-gitlab-runner.sh fastlane
 
-# Airgap runner: jobs tagged "airgap" run in their own namespace with
-# NetworkPolicies limiting job pods to the lab's GitLab and registry.
+# Airgap runner: jobs tagged "airgap" run in their own namespace on the existing
+# workers, with NetworkPolicies limiting job pods to the lab's GitLab and registry.
 gitlab-runner-airgap:
 	./scripts/install-gitlab-runner.sh airgap
 

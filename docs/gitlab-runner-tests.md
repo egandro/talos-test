@@ -1,13 +1,17 @@
 # GitLab Runner test flavors (fastlane, airgap)
 
-Two extra GitLab runners are for CI/k8s workload tests. Both need dedicated
-nodes with their own labels and taints, created as CAPMOX/CAPI
-`MachineDeployment`s by `scripts/nodegroup.sh`:
+Two extra GitLab runners are for CI/k8s workload tests.
 
-| Group | Label / taint | Runner |
+`fastlane` uses its own CAPMOX/CAPI `MachineDeployment` worker nodes created by
+`scripts/nodegroup.sh`.
+
+`airgap` uses the existing worker nodes; its isolation comes from Kubernetes
+NetworkPolicies in the `gitlab-runner-airgap` namespace, not a dedicated node.
+
+| Group | Nodes | Runner |
 | --- | --- | --- |
-| `fastlane` | `runner=true fastlane=true` / `fastlane=true:NoSchedule` | tag `fastlane` |
-| `airgap` | `runner=true airgap=true` / `airgap=true:NoSchedule` | tag `airgap`, no internet |
+| `fastlane` | dedicated nodes labeled `runner=true fastlane=true`, tainted `fastlane=true:NoSchedule` | tag `fastlane` |
+| `airgap` | existing workers | tag `airgap`, no internet |
 
 ## Install / manage
 
@@ -20,17 +24,14 @@ make fastlane-drop FORCE=1 YES=1      # delete the whole group
 make fastlane-taint                   # re-apply labels and taint
 make gitlab-runner-fastlane           # the runner for this group
 
-make airgap-create
-make airgap-status
-make airgap-drop FORCE=1 YES=1
-make gitlab-runner-airgap
+make gitlab-runner-airgap             # airgap runner on existing workers
 
 make nodegroup-create GROUP=<group> [COUNT=N]
 make nodegroup-drop GROUP=<group> [FORCE=1] [YES=1]
 make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=<group>
 ```
 
-Each group is configured by `TALOS_<GROUP>_*` in `env.sample` / `.env`
+`fastlane` is configured by `TALOS_FASTLANE_*` in `env.sample` / `.env`
 (count, cores, memory, disk, `VM_ID_BASE`/`VM_ID_END`, `LABELS`, `TAINTS`).
 `nodegroup.sh` copies the cluster's worker `ProxmoxMachineTemplate` and
 `TalosConfigTemplate` into group-specific resources (`<cluster>-<group>`),
@@ -46,8 +47,9 @@ they do not share capacity with normal workloads.
 ## airgap
 
 `make gitlab-runner-airgap` installs a runner in its own namespace
-(`gitlab-runner-airgap`), tagged `airgap`, with NetworkPolicies that cut job
-pods off from the internet.
+(`gitlab-runner-airgap`), tagged `airgap`, on the existing worker nodes. No new
+node is created. NetworkPolicies cut job pods and the runner manager off from
+the internet.
 
 **Why this way.** Flannel enforces Kubernetes NetworkPolicy when
 `kubeNetworkPoliciesEnabled: true` is set in the `KubeFlannelCNIConfig` Talos

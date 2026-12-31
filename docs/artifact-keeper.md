@@ -9,7 +9,7 @@ formats). `make artifact-keeper` installs it with the
 | Component | Chart / version | Namespace |
 | --- | --- | --- |
 | backend (API, format endpoints, port 8080) and web UI (port 3000) | `artifact-keeper/artifact-keeper` 1.9.55 / app 1.13.0 | `artifact-keeper` |
-| database | `artifact_keeper` database and role in the PostgreSQL from `make postgresql` | `gitlab-deps` |
+| database | `artifact_keeper` database and role in the PostgreSQL from `make postgresql` | `postgresql` |
 | OpenSearch, Trivy + scanner adapter, Dependency-Track | disabled (heavy); see below | |
 
 Artifact Keeper is not part of `make all`. It needs a StorageClass
@@ -72,7 +72,7 @@ The certificate comes from step-ca, so clients need the lab root CA
 
 ## Database
 
-Artifact Keeper uses the PostgreSQL from `make postgresql` (`postgresql.gitlab-deps.svc`), in
+Artifact Keeper uses the PostgreSQL from `make postgresql` (`postgresql.postgresql.svc`), in
 its own `artifact_keeper` database with its own role. `make artifact-keeper` creates both,
 generates the role password and stores it in the `artifact-keeper/artifact-keeper-db` secret;
 `make artifact-keeper-remove` drops them. The chart's built-in PostgreSQL is turned off
@@ -91,7 +91,7 @@ Off in the lab because they need several GiB of memory: full-text search
 (`AK_OPENSEARCH=true`) and vulnerability scanning (`AK_SCANNING=true`, Trivy and the scanner
 adapter). Dependency-Track (SBOM analysis) is always off; it needs its own database.
 The chart's NetworkPolicies are disabled because they block the backend's egress to PostgreSQL in
-`gitlab-deps`.
+`postgresql`.
 
 ## Monitoring
 

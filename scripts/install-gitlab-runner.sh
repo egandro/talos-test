@@ -6,8 +6,8 @@
 # No runner runs untagged jobs (RUN_UNTAGGED=false); every job needs the runner's tag.
 # "fastlane" is a second runner that only takes jobs tagged "fastlane" and
 # only schedules them on the fastlane nodes (see scripts/nodegroup.sh).
-# "airgap" is a runner for jobs tagged "airgap" on the airgap nodes, in its own namespace,
-# where NetworkPolicy limits job pods to the lab's GitLab and registry.
+# "airgap" is a runner for jobs tagged "airgap" on the existing worker nodes, in its
+# own namespace, where NetworkPolicy limits job pods to the lab's GitLab and registry.
 set -Eeuo pipefail
 
 FLAVOR=default
@@ -101,7 +101,11 @@ if [[ "$FLAVOR" == airgap ]]; then
   RUNNER_DESCRIPTION="${GITLAB_RUNNER_AIRGAP_DESCRIPTION:-airgap}"
   RUNNER_TAG="${GITLAB_RUNNER_AIRGAP_TAG:-airgap}"
   VALUES_TEMPLATE="gitlab-runner-airgap-values.yaml.tmpl"
-  node_group_scheduling airgap
+  # No dedicated airgap nodes: use existing workers and confine pods with NetworkPolicy.
+  RUNNER_NODE_SELECTOR=""
+  RUNNER_NODE_TOLERATIONS=""
+  RUNNER_MANAGER_SCHEDULING=""
+  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
 
   # The lab network (for the Kubernetes API) and optional extra destinations
   # for job pods, e.g. a package mirror.
@@ -132,18 +136,18 @@ done
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-# fastlane/airgap runners are useless without their nodes: create them if there
-# are none (idempotent), then require at least one Ready. Set
+# The fastlane runner needs its dedicated nodes: create them if there are none
+# (idempotent), then require at least one Ready. Set
 # GITLAB_RUNNER_AUTO_NODES=false to only check and fail instead of creating.
 ready_group_nodes() {
   kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" --no-headers 2>/dev/null |
     awk '$2 == "Ready" {n++} END {print n+0}'
 }
-if ((!UNINSTALL)) && [[ "$FLAVOR" == fastlane || "$FLAVOR" == airgap ]]; then
+if ((!UNINSTALL)) && [[ "$FLAVOR" == fastlane ]]; then
   if (($(ready_group_nodes) == 0)); then
     if [[ "${GITLAB_RUNNER_AUTO_NODES:-true}" == "true" ]]; then
       log "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); creating them"
-      "$script_dir/iso/nodegroup.sh" "$FLAVOR" create
+      "$script_dir/nodegroup.sh" "$FLAVOR" create
     fi
     for _ in $(seq 1 60); do
       (($(ready_group_nodes) > 0)) && break

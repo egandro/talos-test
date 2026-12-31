@@ -37,12 +37,12 @@ backend:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
 
-# External database: the PostgreSQL in gitlab-deps (see docs/artifact-keeper.md).
-# The password is passed with --set-string by the install script.
+# External database: the PostgreSQL from make postgresql (see docs/artifact-keeper.md).
+# The host and password are passed with --set-string by the install script.
 postgres:
   enabled: false
 externalDatabase:
-  host: postgresql.gitlab-deps.svc.cluster.local
+  host: postgresql.postgresql.svc.cluster.local
   port: 5432
   username: artifact_keeper
   database: artifact_keeper
@@ -72,7 +72,7 @@ ingress:
 serviceMonitor:
   enabled: true
 
-# The chart's NetworkPolicies restrict egress; the lab backend must reach PostgreSQL in
-# gitlab-deps, so they are off (the lab has no other policies on this namespace).
+# The chart's NetworkPolicies restrict egress; the lab backend must reach the PostgreSQL
+# namespace, so they are off (the lab has no other policies on this namespace).
 networkPolicy:
   enabled: false

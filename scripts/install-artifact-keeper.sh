@@ -29,8 +29,8 @@ WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
 AK_OPENSEARCH="${AK_OPENSEARCH:-false}"
 AK_SCANNING="${AK_SCANNING:-false}"
 AK_SERVICEMONITOR="${AK_SERVICEMONITOR:-true}"
-# Database: an "artifact_keeper" database and role in the gitlab-deps PostgreSQL (make postgresql).
-AK_DB_NAMESPACE="${AK_DB_NAMESPACE:-${GITLAB_DEPS_NAMESPACE:-gitlab-deps}}"
+# Database: an "artifact_keeper" database and role in the lab PostgreSQL (make postgresql).
+AK_DB_NAMESPACE="${AK_DB_NAMESPACE:-${POSTGRES_NAMESPACE:-postgresql}}"
 AK_DB_NAME="${AK_DB_NAME:-artifact_keeper}"
 AK_DB_USER="${AK_DB_USER:-artifact_keeper}"
 NGINX_IP="${NGINX_IP:-172.16.173.222}"
@@ -51,7 +51,7 @@ done
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-# Run psql as the PostgreSQL superuser inside the gitlab-deps pod (password via env, not argv).
+# Run psql as the PostgreSQL superuser inside the PostgreSQL pod (password via env, not argv).
 psql_admin() { # sql
   local admin_pw
   admin_pw="$(kubectl -n "$AK_DB_NAMESPACE" get secret/postgresql-auth -o jsonpath='{.data.postgres-password}' | base64 -d)"
@@ -123,6 +123,7 @@ helm upgrade --install "$RELEASE" artifact-keeper/artifact-keeper \
   --namespace "$AK_NAMESPACE" \
   --version "$AK_CHART_VERSION" \
   -f "$root_dir/config/artifact-keeper-values.yaml" \
+  --set-string externalDatabase.host="postgresql.${AK_DB_NAMESPACE}.svc.cluster.local" \
   --set-string externalDatabase.password="$db_password" \
   --set backend.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 15m

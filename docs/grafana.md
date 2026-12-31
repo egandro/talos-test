@@ -191,7 +191,7 @@ scrapes GitLab. The current jobs are:
 Verify the targets in Prometheus:
 
 ```promql
-up{namespace=~"gitlab|gitlab-deps"}
+up{namespace=~"gitlab|postgresql|valkey|garage"}
 up{job=~"gitlab.*"}
 ```
 

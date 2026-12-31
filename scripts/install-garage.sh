@@ -20,7 +20,7 @@ done
 if [[ -n "$garage_namespace_override" ]]; then
   GARAGE_NAMESPACE="$garage_namespace_override"
 fi
-GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-gitlab-deps}"
+GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-garage}"
 GARAGE_CHART_VERSION="${GARAGE_CHART_VERSION:-0.10.7}"
 WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
 export WORKLOAD_STORAGE_CLASS
@@ -87,7 +87,8 @@ for _ in $(seq 1 60); do
 done
 [[ "$ready" == "true" ]] || die "Garage pod did not become ready"
 
-kubectl apply -f "$root_dir/config/garage-admin-ingress.yaml" >/dev/null
+sed "s/\${GARAGE_NAMESPACE}/${GARAGE_NAMESPACE}/g" \
+  "$root_dir/config/garage-admin-ingress.yaml" | kubectl apply -f - >/dev/null
 
 log "waiting for Garage TLS certificates"
 for cert in garage-s3-tls garage-admin-tls; do
