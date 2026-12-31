@@ -180,6 +180,7 @@ make tuppr-status  # wait until Completed and all node kubelets are v1.37.4
 make set-capi-k8s-version CAPI_KUBERNETES_VERSION=v1.37.4
 # only if a node was replaced during step 2 and is still on the old kubelet:
 make tuppr-k8s TUPPR_KUBERNETES_VERSION=v1.37.4
+make tuppr-status  # wait until Completed and all node kubelets are v1.37.4
 make tuppr-remove
 ```
 
@@ -220,7 +221,7 @@ Makefile `all` target follows this order.
 ```bash
 make cephfs-token  # CephX user/key + cephfs-secret (ceph-csi)
 make cephfs-csi    # ceph-csi CephFS driver + default StorageClass cephfs
-make proxmox-csi   # optional Proxmox CSI plugin + pve-storage StorageClass
+make proxmox-csi   # optional Proxmox CSI plugin + local-zfs StorageClass
 make metallb       # MetalLB L2 pool 172.16.173.222-224 on vmbr1
 make cert-manager  # reuse clusterctl cert-manager + create step-ca ACME issuer
 make ingress       # install ingress-nginx
@@ -342,23 +343,23 @@ dynamic StorageClass, placement details, and coexistence notes.
 `vmbr1` (`eth1`); `make metallb-remove` removes it. Needs no cert-manager and
 must run before `make ingress`.
 
-### Proxmox CSI storage (`pve-storage`, optional)
+### Proxmox CSI storage (`local-zfs`, optional)
 
 Not the default when CephFS CSI is used; install for Proxmox `ceph` VM-disk
 PVCs alongside CephFS.
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
-and creates a StorageClass named `pve-storage` backed by Proxmox storage `ceph`.
+and creates a StorageClass named `local-zfs` backed by Proxmox storage `ceph`.
 After the cluster exists this only uses `cluster/kubeconfig` (no SSH to Proxmox):
 it reuses `PROXMOX_URL`/`PROXMOX_TOKEN`/`PROXMOX_SECRET` from `.env`, labels the
 nodes for the `lab` region (and CAPMOX Proxmox zones), and installs the chart.
 
 ```bash
-make proxmox-csi       # install CSI plugin + pve-storage StorageClass
-make proxmox-csi-test  # deploy tiny nginx hello-world on a 1Gi pve-storage PVC
+make proxmox-csi       # install CSI plugin + local-zfs StorageClass
+make proxmox-csi-test  # deploy tiny nginx hello-world on a 1Gi local-zfs PVC
 ```
 
-The test creates namespace `pve-storage-test` with a 1Gi PVC (`hello-data`), a
+The test creates namespace `local-zfs-test` with a 1Gi PVC (`hello-data`), a
 small nginx deployment and a ClusterIP service. The file served is written by
 an init container to `/usr/share/nginx/html/index.html` on the PVC.
 
@@ -366,13 +367,13 @@ Check it:
 
 ```bash
 export KUBECONFIG="$PWD/cluster/kubeconfig"
-kubectl -n pve-storage-test get pvc,pods,svc
-kubectl -n pve-storage-test port-forward svc/pve-storage-test 8080:80
+kubectl -n local-zfs-test get pvc,pods,svc
+kubectl -n local-zfs-test port-forward svc/local-zfs-test 8080:80
 # in another terminal:
 curl http://localhost:8080
 ```
 
-A PVC on `pve-storage` becomes a disk image on the Proxmox `ceph` storage,
+A PVC on `local-zfs` becomes a disk image on the Proxmox `ceph` storage,
 formatted and attached to the node's VM; anything written to the mount is stored
 there and persists across pod restarts. The StorageClass has
 `reclaimPolicy: Delete`, so deleting the PVC deletes the Proxmox disk.
@@ -385,7 +386,7 @@ Remove the test and its volume:
 ```bash
 make proxmox-csi-test-remove
 # equivalent:
-kubectl delete namespace pve-storage-test
+kubectl delete namespace local-zfs-test
 ```
 
 Remove the CSI plugin and StorageClass (the Proxmox token/user is kept):

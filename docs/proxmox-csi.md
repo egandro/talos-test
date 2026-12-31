@@ -1,7 +1,7 @@
-# Proxmox CSI storage (`pve-storage`)
+# Proxmox CSI storage (`local-zfs`)
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
-and creates a Kubernetes StorageClass named `pve-storage` backed by the Proxmox
+and creates a Kubernetes StorageClass named `local-zfs` backed by the Proxmox
 storage `ceph`.
 
 ## Install
@@ -19,7 +19,7 @@ This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
   clusters, `topology.kubernetes.io/zone=<proxmox-node>`)
 - creates the `csi-proxmox` namespace with privileged PodSecurity
 - installs the pinned Helm chart (`PROXMOX_CSI_VERSION`, default `0.5.19`)
-- creates the `pve-storage` StorageClass with:
+- creates the `local-zfs` StorageClass with:
   - `storage: ceph`
   - `fstype: ext4`
   - `reclaimPolicy: Delete`
@@ -37,7 +37,7 @@ Override the StorageClass defaults in `.env`:
 
 ```dotenv
 PROXMOX_CSI_STORAGE=ceph
-PROXMOX_CSI_STORAGE_CLASS=pve-storage
+PROXMOX_CSI_STORAGE_CLASS=local-zfs
 PROXMOX_CSI_FSTYPE=ext4
 PROXMOX_CSI_SSD=true
 PROXMOX_CSI_STORAGE_FORMAT=raw
@@ -55,10 +55,10 @@ change an existing disk).
 make proxmox-csi-test
 ```
 
-Deploys namespace `pve-storage-test` with:
+Deploys namespace `local-zfs-test` with:
 
-- a 1Gi PVC (`hello-data`) on `pve-storage`
-- an init container writing `hello from pve-storage` to
+- a 1Gi PVC (`hello-data`) on `local-zfs`
+- an init container writing `hello from local-zfs` to
   `/usr/share/nginx/html/index.html` on the PVC
 - a small nginx deployment and ClusterIP service
 
@@ -66,8 +66,8 @@ Inspect it:
 
 ```bash
 export KUBECONFIG="$PWD/cluster/kubeconfig"
-kubectl -n pve-storage-test get pvc,pods,svc
-kubectl -n pve-storage-test port-forward svc/pve-storage-test 8080:80
+kubectl -n local-zfs-test get pvc,pods,svc
+kubectl -n local-zfs-test port-forward svc/local-zfs-test 8080:80
 # in another terminal:
 curl http://localhost:8080
 ```
@@ -82,7 +82,7 @@ Remove the test:
 make proxmox-csi-test-remove
 ```
 
-Deletes namespace `pve-storage-test`; because `reclaimPolicy: Delete`, the PV
+Deletes namespace `local-zfs-test`; because `reclaimPolicy: Delete`, the PV
 and its Proxmox disk are deleted too.
 
 ## Pin storage to a node
@@ -108,7 +108,7 @@ and attached on the node where the pod is scheduled.
 
 ```yaml
 storageClass:
-  - name: pve-storage-pve1
+  - name: local-zfs-pve1
     storage: ceph
     reclaimPolicy: Delete
     fstype: ext4

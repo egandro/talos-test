@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy (or remove) a tiny hello-world service backed by a PVC on pve-storage.
+# Deploy (or remove) a tiny hello-world service backed by a PVC on local-zfs.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,9 +14,9 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
   fi
 done
 
-TEST_NAMESPACE="${PROXMOX_CSI_TEST_NAMESPACE:-pve-storage-test}"
+TEST_NAMESPACE="${PROXMOX_CSI_TEST_NAMESPACE:-local-zfs-test}"
 TEST_PVC_SIZE="${PROXMOX_CSI_TEST_PVC_SIZE:-1Gi}"
-STORAGE_CLASS="${PROXMOX_CSI_STORAGE_CLASS:-pve-storage}"
+STORAGE_CLASS="${PROXMOX_CSI_STORAGE_CLASS:-local-zfs}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
@@ -78,17 +78,17 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: pve-storage-test
+  name: local-zfs-test
   namespace: ${TEST_NAMESPACE}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: pve-storage-test
+      app: local-zfs-test
   template:
     metadata:
       labels:
-        app: pve-storage-test
+        app: local-zfs-test
     spec:
       initContainers:
         - name: seed
@@ -96,7 +96,7 @@ spec:
           command:
             - sh
             - -c
-            - echo "hello from pve-storage" > /data/index.html
+            - echo "hello from local-zfs" > /data/index.html
           volumeMounts:
             - name: data
               mountPath: /data
@@ -123,11 +123,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: pve-storage-test
+  name: local-zfs-test
   namespace: ${TEST_NAMESPACE}
 spec:
   selector:
-    app: pve-storage-test
+    app: local-zfs-test
   ports:
     - name: http
       port: 80
@@ -138,16 +138,16 @@ log "waiting for PVC to bind"
 kubectl -n "$TEST_NAMESPACE" wait --for=jsonpath='{.status.phase}'=Bound pvc/hello-data --timeout=300s
 
 log "waiting for deployment"
-kubectl -n "$TEST_NAMESPACE" rollout status deployment/pve-storage-test --timeout=300s
+kubectl -n "$TEST_NAMESPACE" rollout status deployment/local-zfs-test --timeout=300s
 
 echo
 kubectl -n "$TEST_NAMESPACE" get pvc,pods,svc
 echo
 echo "File stored on the PVC:"
-kubectl -n "$TEST_NAMESPACE" exec deploy/pve-storage-test -- cat /usr/share/nginx/html/index.html
+kubectl -n "$TEST_NAMESPACE" exec deploy/local-zfs-test -- cat /usr/share/nginx/html/index.html
 echo
 echo "View it locally with:"
-echo "  kubectl --kubeconfig $KUBECONFIG_FILE -n $TEST_NAMESPACE port-forward svc/pve-storage-test 8080:80"
+echo "  kubectl --kubeconfig $KUBECONFIG_FILE -n $TEST_NAMESPACE port-forward svc/local-zfs-test 8080:80"
 echo "  curl http://localhost:8080"
 echo
 echo "Remove the test with: make proxmox-csi-test-remove"

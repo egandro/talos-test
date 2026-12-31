@@ -83,7 +83,7 @@ this stack alone.
 ## Storage
 
 Prometheus, Grafana and Alertmanager PVCs use `WORKLOAD_STORAGE_CLASS`
-(default `cephfs`; Proxmox CSI `pve-storage` or `local-path` can be selected):
+(default `cephfs`; Proxmox CSI `local-zfs` or `local-path` can be selected):
 
 - Prometheus: 10 Gi, 3 days / 5 GiB retention
 - Grafana: 2 Gi

@@ -7,7 +7,7 @@ on the **same CephFS volume** that Proxmox has mounted as its `cephfs` storage;
 at runtime it is invisible to the Proxmox UI (no storage/volume entry), but it
 is visible in the CephFS root and under Proxmox's `/mnt/pve/cephfs` mount.
 
-This is separate from the Proxmox CSI plugin (`pve-storage`), which only
+This is separate from the Proxmox CSI plugin (`local-zfs`), which only
 provisions Proxmox storage/VM disks.
 
 - Driver / provisioner: `cephfs.csi.ceph.com`
@@ -162,8 +162,8 @@ Proxmox and ceph-csi share the CephFS volume while staying independent:
   — with its own CephX user (`admin`/PVE).
 - ceph-csi talks directly to Ceph MON/MDS with its own CephX user
   (`kubernetes`) and its own CephFS paths/subvolumes; it does not use Proxmox
-  storage IDs or the `pve-storage` StorageClass.
-- The `pve-storage` Proxmox CSI plugin (`ceph` VM disks) continues to work
+  storage IDs or the `local-zfs` StorageClass.
+- The `local-zfs` Proxmox CSI plugin (`ceph` VM disks) continues to work
   normally.
 - Because it is the same CephFS filesystem, keep Kubernetes paths (e.g. `/foo`
   or `/volumes/k8s-talos-test/...`) disjoint from Proxmox content (`dump/`, `template/`).

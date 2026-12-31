@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the Proxmox CSI plugin and the pve-storage StorageClass.
+# Install the Proxmox CSI plugin and the local-zfs StorageClass.
 # Uses the existing Proxmox API credentials from .env; no SSH needed.
 set -Eeuo pipefail
 
@@ -18,13 +18,13 @@ done
 CSI_NAMESPACE="${PROXMOX_CSI_NAMESPACE:-csi-proxmox}"
 CSI_RELEASE="${PROXMOX_CSI_RELEASE:-proxmox-csi-plugin}"
 CSI_VERSION="${PROXMOX_CSI_VERSION:-0.5.19}"
-CSI_STORAGE_CLASS="${PROXMOX_CSI_STORAGE_CLASS:-pve-storage}"
-CSI_STORAGE="${PROXMOX_CSI_STORAGE:-ceph}"
+CSI_STORAGE_CLASS="${PROXMOX_CSI_STORAGE_CLASS:-local-zfs}"
+CSI_STORAGE="${PROXMOX_CSI_STORAGE:-local-zfs}"
 CSI_REGION="${PROXMOX_CSI_REGION:-lab}"
 CSI_PROVIDER="${PROXMOX_CSI_PROVIDER:-proxmox}"
 CSI_FSTYPE="${PROXMOX_CSI_FSTYPE:-ext4}"
 CSI_SSD="${PROXMOX_CSI_SSD:-true}"
-CSI_STORAGE_FORMAT="${PROXMOX_CSI_STORAGE_FORMAT:-raw}"
+CSI_STORAGE_FORMAT="${PROXMOX_CSI_STORAGE_FORMAT:-qcow2}"
 CSI_DISCARD="${PROXMOX_CSI_DISCARD:-on}"
 CSI_DEFAULT_SC="${PROXMOX_CSI_DEFAULT_STORAGE_CLASS:-false}"
 
