@@ -23,7 +23,7 @@ PR #978 (`go-proxmox v0.12.0`) via `CAPMOX_IMAGE`:
 CAPMOX_IMAGE=172.16.173.250:5000/cluster-api-provider-proxmox:fix-972
 ```
 
-The image is served by the local TLS registry container `capmox-registry` on
+The image is served by the local TLS registry container `capmox-bugfix-registry` on
 `pve-cluster_vmbr1` (`172.16.173.250:5000`); `kind.sh` and
 `render-manifests.py` configure containerd/Talos TLS trust for it.
 
