@@ -15,7 +15,11 @@ fi
 if [[ -f "$TARGET_KUBECONFIG" ]]; then
   echo "=== workload cluster ==="
   target_kubectl get nodes -o wide || true
-  target_kubectl -n "$CAPMOX_NAMESPACE" get cluster,machines,proxmoxmachines,taloscontrolplanes || true
-  clusterctl_cmd describe cluster "$CAPMOX_CLUSTER_NAME" -n "$CAPMOX_NAMESPACE" \
-    --kubeconfig "$TARGET_KUBECONFIG" || true
+  if target_kubectl get crd clusters.cluster.x-k8s.io >/dev/null 2>&1; then
+    target_kubectl -n "$CAPMOX_NAMESPACE" get cluster,machines,proxmoxmachines,taloscontrolplanes || true
+    clusterctl_cmd describe cluster "$CAPMOX_CLUSTER_NAME" -n "$CAPMOX_NAMESPACE" \
+      --kubeconfig "$TARGET_KUBECONFIG" || true
+  else
+    echo "(CAPI providers not installed in workload cluster yet; run 'make pivot')"
+  fi
 fi

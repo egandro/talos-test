@@ -91,7 +91,6 @@ control_patches = [
 ]
 worker_patches = [
     install_patch,
-    talos_api_access_patch,
     kubelet_patch,
     trusted_roots_patch,
 ]

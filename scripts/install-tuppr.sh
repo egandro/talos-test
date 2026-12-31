@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install or remove tuppr, the Talos/Kubernetes upgrade controller.
 #
-# Talos API access prerequisite (on every node):
+# Talos API access prerequisite (control-plane machines only; Talos rejects
+# this feature on workers):
 #   machine.features.kubernetesTalosAPIAccess with role os:admin and
 #   allowedKubernetesNamespaces including TUPPR_NAMESPACE.
 set -Eeuo pipefail
@@ -48,8 +49,9 @@ $TUPPR_CHART.
 
 --uninstall removes the Helm release, upgrade CRDs and namespace.
 
-Prerequisite: every Talos node must allow role os:admin from namespace
-$TUPPR_NAMESPACE via machine.features.kubernetesTalosAPIAccess.
+Prerequisite: control-plane machines must allow role os:admin from namespace
+$TUPPR_NAMESPACE via machine.features.kubernetesTalosAPIAccess (Talos rejects
+this feature on worker machines).
 EOF
     exit 0
     ;;
@@ -104,6 +106,6 @@ Apply upgrades:
 Watch:
   kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE get talosupgrades,kubernetesupgrades -w
 
-Requires machine.features.kubernetesTalosAPIAccess on every node with role
-os:admin and namespace $TUPPR_NAMESPACE (see docs/tuppr.md).
+Requires machine.features.kubernetesTalosAPIAccess on control-plane machines
+with role os:admin and namespace $TUPPR_NAMESPACE (see docs/tuppr.md).
 EOF

@@ -31,7 +31,7 @@ Set `TALOS_PROVIDER=capmox` in `.env`:
 ```bash
 make token            # create capmox@pve API token and ACLs, write credentials to .env
 make create-template  # import Talos NoCloud image (not ISO) as disk, create Proxmox template VMID 9000
-make info             # show template/image info
+make template-status  # show template/image/pool info
 
 # bootstrap the workload cluster with a temporary kind cluster
 make bootstrap        # create kind cluster and install CAPMOX/Talos CAPI providers
@@ -77,6 +77,10 @@ make gitlab        # install GitLab CE and its container registry
 `vmbr1` is `172.16.173.0/24`. The lab address map is in
 `../proxmox-docker-testing/doc/network.md`.
 
+See [`docs/network-vision.md`](docs/network-vision.md) for the planned
+three-plane layout (management `vmbr1` + `vmbr0` NAT uplink, overlay fabric
+`vmbr3`, world `vmbr4`).
+
 Cluster-specific addresses:
 
 - API VIP: `172.16.173.30`
@@ -100,7 +104,7 @@ make tuppr-remove
 ```
 
 Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
-every node; new CAPMOX clusters get it automatically. See
+control-plane machines; new CAPMOX clusters get it automatically. See
 [`docs/tuppr.md`](docs/tuppr.md) for prerequisites (including existing-cluster
 machine-config patching), watching rollouts, and versioning notes.
 

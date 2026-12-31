@@ -29,9 +29,10 @@ Chart: `oci://ghcr.io/home-operations/charts/tuppr`, pinned by
 
 ## Prerequisite: Talos API access
 
-Tuppr upgrades nodes over the Talos API, so **every node (control plane and
-workers)** needs `kubernetesTalosAPIAccess` enabled with role `os:admin` for
-the tuppr namespace:
+Tuppr upgrades nodes over the Talos API, so **control-plane machines** need
+`kubernetesTalosAPIAccess` enabled with role `os:admin` for the tuppr
+namespace. (Talos rejects this feature on worker machines: "feature Kubernetes
+Talos API Access can only be enabled on control plane machines".)
 
 ```yaml
 machine:
@@ -47,8 +48,9 @@ machine:
 ```
 
 - New CAPMOX clusters get this automatically from
-  `capmox-bootstrap/scripts/render-manifests.py` (control plane and workers).
-- For an existing cluster, apply the feature patch to every node, for example:
+  `capmox-bootstrap/scripts/render-manifests.py` (control-plane patches only).
+- For an existing cluster, apply the feature patch to each control-plane node,
+  for example:
 
   ```bash
   export TALOSCONFIG="$PWD/cluster/talosconfig"
@@ -57,7 +59,7 @@ machine:
 
   where `tuppr-api-access.yaml` contains the `machine.features` snippet above.
   The node may reboot to apply the feature. Tuppr cannot upgrade nodes until
-  this is in place on all of them.
+  this is in place on the control planes.
 
 ## Install
 
