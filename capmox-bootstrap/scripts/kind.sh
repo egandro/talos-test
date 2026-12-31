@@ -65,6 +65,19 @@ case "$action" in
       log "kind cluster $BOOTSTRAP_CLUSTER_NAME does not exist"
     fi
     rm -f "$KIND_KUBECONFIG"
+
+    # kind can leave its default Docker network behind after the cluster is
+    # deleted; remove it when no containers are attached.
+    kind_network="${KIND_DOCKER_NETWORK:-kind}"
+    if command -v docker >/dev/null 2>&1 && docker network inspect "$kind_network" >/dev/null 2>&1; then
+      attached="$(docker network inspect "$kind_network" --format '{{len .Containers}}' 2>/dev/null || echo 1)"
+      if [[ "$attached" == "0" ]]; then
+        log "removing leftover Docker network $kind_network"
+        docker network rm "$kind_network" >/dev/null 2>&1 || warn "could not remove Docker network $kind_network"
+      else
+        warn "Docker network $kind_network still has $attached container(s); leaving it"
+      fi
+    fi
     ;;
   kubeconfig)
     [[ -f "$KIND_KUBECONFIG" ]] || die "missing $KIND_KUBECONFIG; run kind.sh create first"
