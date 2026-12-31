@@ -79,6 +79,9 @@ After the pivot the cluster is self-managed and the common Talos repo targets
 
 ## Configuration notes
 
+- CAPMOX machines use VMID range `CAPMOX_VMID_START`–`CAPMOX_VMID_END`
+  (default `30000`–`30099`; keep `TEMPLATE_VMID` 9000 and other clusters
+  outside it).
 - Provider, tool and version pins live in `capmox-bootstrap/env.example`
   (`KIND_VERSION`, `CLUSTERCTL_VERSION`, `CAPI_VERSION`, `CAPMOX_VERSION`,
   `CABPT_VERSION`, `CACPPT_VERSION`, `IPAM_VERSION`, ...).

@@ -30,6 +30,19 @@ if not allowed_nodes:
     raise SystemExit("CAPMOX_ALLOWED_NODES is empty")
 allowed_nodes_yaml = "\n".join("    - " + node for node in allowed_nodes)
 
+try:
+    vmid_start = int(e("CAPMOX_VMID_START", "30000"))
+    vmid_end = int(e("CAPMOX_VMID_END", "30099"))
+    template_vmid = int(e("TEMPLATE_VMID", "9000"))
+except ValueError as exc:
+    raise SystemExit(f"invalid VMID setting: {exc}") from exc
+if vmid_start < 100 or vmid_end < vmid_start:
+    raise SystemExit(f"invalid CAPMOX VMID range: {vmid_start}-{vmid_end}")
+if vmid_start <= template_vmid <= vmid_end:
+    raise SystemExit(
+        f"template VMID {template_vmid} must be outside CAPMOX VMID range {vmid_start}-{vmid_end}"
+    )
+
 ca_pem = STEPCA_ROOTS.read_text().strip()
 if not ca_pem:
     raise SystemExit(f"empty CA roots file: {STEPCA_ROOTS}")
@@ -122,6 +135,8 @@ replacements = {
     "@@WORKER_DISK_GB@@": e("CAPMOX_WORKER_DISK_GB"),
     "@@SOURCENODE@@": e("PROXMOX_SOURCENODE"),
     "@@TEMPLATE_VMID@@": e("TEMPLATE_VMID"),
+    "@@VMID_START@@": str(vmid_start),
+    "@@VMID_END@@": str(vmid_end),
     "@@CAPI_POOL@@": e("CAPMOX_CAPI_POOL", "capi"),
     "@@BRIDGE_NAT@@": e("CAPMOX_BRIDGE_NAT"),
     "@@BRIDGE_LAB@@": e("CAPMOX_BRIDGE_LAB"),
