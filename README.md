@@ -101,10 +101,11 @@ make tuppr       # install the tuppr controller in system-upgrade
 make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
 make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
 make bootstrap-k8s VERSION=v1.37.4  # set CAPI node version for future nodes (rolls nodes)
+make repair-proxmox-hack            # workaround CAPMOX v0.9.2 deletion bug (auto in bootstrap-k8s)
 make tuppr-remove
 ```
 
-These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster.
+These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster. `repair-proxmox-hack` is a temporary workaround for CAPMOX v0.9.2 failing VM deletion on Proxmox >= 9.2.31 (see [`docs/tuppr.md`](docs/tuppr.md#capmox-v092-deletion-bug-workaround)).
 
 Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
 control-plane machines; new CAPMOX clusters get it automatically. See

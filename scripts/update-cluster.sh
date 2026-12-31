@@ -94,6 +94,34 @@ if [[ "$kind" == bootstrap-k8s ]]; then
   echo "NOTE: changing the MachineDeployment template makes CAPI roll the affected"
   echo "nodes (new Machines are created at $version)."
   echo "For future clusters set the bootstrap Kubernetes version to $version in .env/manifests."
+
+  log "waiting for CAPI rollout to $version (auto-repairing stuck ProxmoxMachine deletions)"
+  deadline=$((SECONDS + ${BOOTSTRAP_K8S_TIMEOUT:-1800}))
+  while true; do
+    # CAPMOX v0.9.2 bug workaround (go-proxmox #377/#378):
+    # remove VMs whose ProxmoxMachine deletion is stuck on PVE >= 9.2.31.
+    "$script_dir/repair-proxmox-hack.sh" --quiet || true
+
+    machines_json="$(kubectl -n "$ns" get machines -o json 2>/dev/null || echo '{"items":[]}')"
+    pms_deleting="$(kubectl -n "$ns" get proxmoxmachines -o json 2>/dev/null |
+      jq '[.items[]? | select(.metadata.deletionTimestamp != null)] | length' 2>/dev/null || echo 0)"
+    total="$(jq -r '[.items[]? | select((.metadata.deletionTimestamp // "") == "")] | length' <<<"$machines_json")"
+    not_done="$(jq -r --arg v "$version" '
+      [.items[]? |
+        select((.metadata.deletionTimestamp // "") == "") |
+        select(.spec.version != $v or
+          ([.status.conditions[]? | select(.type == "Ready") | .status] | first) != "True")] |
+      length' <<<"$machines_json")"
+    if [[ "$pms_deleting" == "0" && "$not_done" == "0" && "$total" -gt 0 ]]; then
+      log "CAPI rollout complete: $total Machines at $version"
+      break
+    fi
+    if ((SECONDS >= deadline)); then
+      kubectl -n "$ns" get machines,machinedeployments,taloscontrolplanes,proxmoxmachines -o wide || true
+      die "timed out waiting for CAPI rollout to $version"
+    fi
+    sleep 5
+  done
   exit 0
 fi
 

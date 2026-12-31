@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status pivot kind-delete download url create create-template stop destroy destroy-template info template-status eject token lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
+.PHONY: bootstrap bootstrap-status pivot kind-delete download url create create-template stop destroy destroy-template info template-status eject token repair-proxmox-hack lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
 
 # Full lab stack, in dependency order.
 # MetalLB is installed by the cluster target.
@@ -91,6 +91,10 @@ pve2-local-test:
 
 pve2-local-test-remove:
 	./scripts/install-pve2-local-test.sh --uninstall
+
+# Workaround for CAPMOX v0.9.2 VM deletion bug on Proxmox >= 9.2.31 (go-proxmox #377/#378).
+repair-proxmox-hack:
+	./scripts/repair-proxmox-hack.sh
 
 tuppr:
 	./scripts/install-tuppr.sh
