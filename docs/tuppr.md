@@ -71,6 +71,7 @@ Verify:
 
 ```bash
 kubectl --kubeconfig cluster/kubeconfig -n system-upgrade get pods
+make tuppr-status
 ```
 
 ## Upgrade Talos
@@ -133,32 +134,6 @@ make bootstrap-k8s VERSION=v1.38.0
 That patches those CAPI objects, so CAPI rolls the affected nodes (new
 Machines are created at the new version). For new clusters, set the bootstrap
 Kubernetes version in `.env`/manifests instead.
-
-## CAPMOX v0.9.2 deletion bug workaround
-
-CAPMOX v0.9.2 has a known bug deleting VMs on Proxmox >= 9.2.31:
-
-- CAPMOX calls `go-proxmox v0.8.2` `Cluster.CheckID`, which only recognizes the
-  old Proxmox error `VM <id> already exists` as "VMID in use".
-- Proxmox 9.2.31 returns `guest ID <id> is already in use`, so `CheckID`
-  returns an error; CAPMOX never deletes the VM and the `ProxmoxMachine`
-  finalizer sticks forever (`DeletionFailed`, Machine `Terminating`,
-  `TalosControlPlane` `Ready=False`, `MachineDeployment` rollout blocked).
-- Upstream: go-proxmox issue #377, fixed by PR #378; CAPMOX issue #972/#998,
-  dependency bump PR #978 (not yet in a release as of CAPMOX v0.9.2).
-
-Workaround in this repo:
-
-- `make repair-proxmox-hack` (`scripts/repair-proxmox-hack.sh`) finds
-  `ProxmoxMachine`s with a `deletionTimestamp` whose VM still exists in
-  Proxmox, stops/deletes the VM via the Proxmox API (reusing
-  `PROXMOX_URL`/`PROXMOX_TOKEN`/`PROXMOX_SECRET`), and annotates the object to
-  kick CAPMOX out of backoff. CAPMOX then sees the VMID free, removes the
-  finalizer, and the CAPI rollout continues.
-- `make bootstrap-k8s VERSION=...` runs this repair loop automatically while
-  waiting for the CAPI rollout (`BOOTSTRAP_K8S_TIMEOUT`, default 1800s).
-- This is a temporary workaround; remove it once CAPMOX ships a release with
-  `go-proxmox` that includes the `CheckID` fix (bump `CAPMOX_VERSION`).
 
 ## Uninstall
 

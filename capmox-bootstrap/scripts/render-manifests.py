@@ -82,6 +82,22 @@ talos_api_access_patch = """machine:
         - kube-system
         - system-upgrade"""
 
+capmox_image = e('CAPMOX_IMAGE')
+registry_host = capmox_image.split('/', 1)[0] if '/' in capmox_image else ''
+local_registry = registry_host if registry_host and (
+    registry_host.startswith(('172.16.', '10.', '127.', 'localhost')) or
+    (':' in registry_host and registry_host.split(':', 1)[0].count('.') == 3 and
+     registry_host.split(':', 1)[0].split('.')[0] in ('172', '10', '192'))
+) else ''
+registry_patch = ''
+if local_registry:
+    registry_patch = f"""machine:
+  registries:
+    config:
+      {local_registry}:
+        tls:
+          insecureSkipVerify: true"""
+
 control_plane_patch = f"""machine:
   network:
     interfaces:
@@ -108,6 +124,9 @@ worker_patches = [
     kubelet_patch,
     trusted_roots_patch,
 ]
+if registry_patch:
+    control_patches.append(registry_patch)
+    worker_patches.append(registry_patch)
 
 replacements = {
     "@@CAPMOX_NAT_POOL_NAME@@": e("CAPMOX_NAT_POOL_NAME"),

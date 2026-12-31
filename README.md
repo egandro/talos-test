@@ -131,15 +131,22 @@ itself. Notes:
 ## Cluster upgrades (tuppr)
 
 ```bash
-make tuppr       # install the tuppr controller in system-upgrade
-make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
-make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
-make bootstrap-k8s VERSION=v1.37.4  # set CAPI node version for future nodes (rolls nodes)
-make repair-proxmox-hack            # workaround CAPMOX v0.9.2 deletion bug (auto in bootstrap-k8s)
+make tuppr        # install the tuppr controller in system-upgrade
+make tuppr-talos  # apply TalosUpgrade to TUPPR_TALOS_VERSION
+make tuppr-k8s    # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION (in-place)
+make tuppr-status # show Kubernetes/Talos upgrade status + node kubelet and Talos versions
+# separately, ONLY after the upgrade above has Completed:
+make bootstrap-k8s VERSION=v1.37.4  # align CAPI desired version for new/recreated nodes (rolls nodes)
 make tuppr-remove
 ```
 
-These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster. `repair-proxmox-hack` is a temporary workaround for CAPMOX v0.9.2 failing VM deletion on Proxmox >= 9.2.31 (see [`docs/tuppr.md`](docs/tuppr.md#capmox-v092-deletion-bug-workaround)).
+`tuppr-k8s` and `bootstrap-k8s` are not alternatives and must not run at the
+same time: `tuppr-k8s` upgrades existing nodes in place, while `bootstrap-k8s`
+rolls/replaces CAPI nodes so future nodes start at that version.
+
+These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster..
+
+**Do NOT run `make bootstrap-k8s` at the same time as `make tuppr-k8s` or `make tuppr-talos`.** `bootstrap-k8s` rolls/replaces CAPI nodes while Tuppr upgrades nodes in place; a node being upgraded can be deleted mid-job, causing the Tuppr upgrade job to hit its backoff limit and stay `Failed`. Run one, wait until it completes, then run the other. The scripts detect this: `tuppr-k8s`/`tuppr-talos` refuse while a CAPI rollout is active, `bootstrap-k8s` refuses while a Tuppr upgrade is active, and a previously `Failed` upgrade CR is recreated on the next `make tuppr-k8s`/`tuppr-talos`.
 
 Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
 control-plane machines; new CAPMOX clusters get it automatically. See

@@ -36,6 +36,10 @@ clusterctl_cmd init \
   --infrastructure "proxmox:${CAPMOX_VERSION}" \
   --ipam "in-cluster:${IPAM_VERSION}"
 
+log "setting CAPMOX controller image to $CAPMOX_IMAGE"
+kubectl --kubeconfig "$kubeconfig" -n capmox-system set image deployment/capmox-controller-manager \
+  manager="$CAPMOX_IMAGE" >/dev/null
+
 api_url="${CAPMOX_PROXMOX_URL:-$PROXMOX_URL}"
 log "updating CAPMOX credentials secret on $target"
 kubectl --kubeconfig "$kubeconfig" -n capmox-system create secret generic capmox-manager-credentials \

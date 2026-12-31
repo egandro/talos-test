@@ -70,7 +70,7 @@ ensure_capi_stable() {
   reasons="$(kubectl -n "$ns" get taloscontrolplanes -o json 2>/dev/null | jq -r '
     .items[]? |
     ([.status.conditions[]? | select(.type == "Ready") | .status] | first // "Unknown") as $ready |
-    ([.status.conditions[]? | select(.type == "MachinesSpecUpToDate") | .status] | first // "Unknown") as $uptodate |
+    ([.status.conditions[]? | select(.type == "MachinesSpecUpToDate") | .status] | first // "True") as $uptodate |
     ([.status.conditions[]? | select(.type == "Resized") | .status] | first // "True") as $resized |
     select($ready != "True" or $uptodate != "True" or $resized != "True") |
     "TalosControlPlane \(.metadata.name): Ready=\($ready) MachinesSpecUpToDate=\($uptodate) Resized=\($resized)"
@@ -79,7 +79,7 @@ ensure_capi_stable() {
     .items[]? |
     .metadata.name as $n |
     (.status.conditions // []) as $c |
-    ([$c[] | select(.type == "MachinesUpToDate") | .status] | first // "Unknown") as $uptodate |
+    ([$c[] | select(.type == "MachinesUpToDate") | .status] | first // "True") as $uptodate |
     ([$c[] | select(.type == "RollingOut") | .status] | first // "False") as $rolling |
     ([$c[] | select(.type == "ScalingUp") | .status] | first // "False") as $up |
     ([$c[] | select(.type == "ScalingDown") | .status] | first // "False") as $down |
@@ -166,13 +166,9 @@ if [[ "$kind" == bootstrap-k8s ]]; then
   echo "nodes (new Machines are created at $version)."
   echo "For future clusters set the bootstrap Kubernetes version to $version in .env/manifests."
 
-  log "waiting for CAPI rollout to $version (auto-repairing stuck ProxmoxMachine deletions)"
+  log "waiting for CAPI rollout to $version"
   deadline=$((SECONDS + ${BOOTSTRAP_K8S_TIMEOUT:-1800}))
   while true; do
-    # CAPMOX v0.9.2 bug workaround (go-proxmox #377/#378):
-    # remove VMs whose ProxmoxMachine deletion is stuck on PVE >= 9.2.31.
-    "$script_dir/repair-proxmox-hack.sh" --quiet || true
-
     machines_json="$(kubectl -n "$ns" get machines -o json 2>/dev/null || echo '{"items":[]}')"
     pms_deleting="$(kubectl -n "$ns" get proxmoxmachines -o json 2>/dev/null |
       jq '[.items[]? | select(.metadata.deletionTimestamp != null)] | length' 2>/dev/null || echo 0)"

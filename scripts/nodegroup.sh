@@ -213,7 +213,6 @@ cmd_create() {
   log "waiting for $MD Machines to become Ready"
   deadline=$((SECONDS + 1200))
   while true; do
-    "$script_dir/repair-proxmox-hack.sh" --quiet >/dev/null 2>&1 || true
     local ready total
     total="$(group_machines | jq '[.items[]?] | length')"
     ready="$(group_machines | jq '[.items[]? | select(([.status.conditions[]? | select(.type=="Ready") | .status] | first) == "True") | select((.status.nodeRef.name // "") != "")] | length')"
@@ -313,7 +312,6 @@ cmd_drop() {
 
   local deadline=$((SECONDS + 900))
   while true; do
-    "$script_dir/repair-proxmox-hack.sh" --quiet >/dev/null 2>&1 || true
     local left
     left="$(group_machines | jq '[.items[]?] | length' 2>/dev/null || echo 0)"
     if [[ "$left" == "0" ]] &&

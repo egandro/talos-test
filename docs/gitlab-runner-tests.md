@@ -36,8 +36,7 @@ Each group is configured by `TALOS_<GROUP>_*` in `env.sample` / `.env`
 `TalosConfigTemplate` into group-specific resources (`<cluster>-<group>`),
 creates a `MachineDeployment` with the group sizing and VMID range, waits for
 the nodes and applies labels/taints. `drop` deletes the whole group (the CAPI
-Machines/VMs, templates and nodes); CAPMOX VM-deletion bug handling is
-automatic via `scripts/repair-proxmox-hack.sh`.
+Machines/VMs, templates and nodes).
 
 ## fastlane
 

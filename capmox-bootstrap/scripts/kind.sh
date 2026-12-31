@@ -21,11 +21,35 @@ case "$action" in
       fi
     else
       log "creating kind cluster $BOOTSTRAP_CLUSTER_NAME"
-      "$KIND_BIN" create cluster \
-        --name "$BOOTSTRAP_CLUSTER_NAME" \
-        --image "$KIND_NODE_IMAGE" \
-        --kubeconfig "$KIND_KUBECONFIG" \
-        --wait 180s
+      kind_config=""
+      registry_host="${CAPMOX_IMAGE%%/*}"
+      if [[ -n "$CAPMOX_IMAGE" && "$registry_host" == *:* ]]; then
+        kind_config="$STATE_DIR/kind-config.yaml"
+        cat >"$kind_config" <<EOF
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    image: ${KIND_NODE_IMAGE}
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+EOF
+      fi
+      if [[ -n "$kind_config" ]]; then
+        "$KIND_BIN" create cluster \
+          --name "$BOOTSTRAP_CLUSTER_NAME" \
+          --kubeconfig "$KIND_KUBECONFIG" \
+          --config "$kind_config" \
+          --wait 180s
+      else
+        "$KIND_BIN" create cluster \
+          --name "$BOOTSTRAP_CLUSTER_NAME" \
+          --image "$KIND_NODE_IMAGE" \
+          --kubeconfig "$KIND_KUBECONFIG" \
+          --wait 180s
+      fi
       chmod 600 "$KIND_KUBECONFIG"
     fi
 
@@ -53,6 +77,16 @@ case "$action" in
       fi
     else
       warn "Docker network $lab_network not found; CAPMOX controller may not reach the Proxmox API"
+    fi
+
+    registry_host="${CAPMOX_IMAGE%%/*}"
+    if [[ -n "$CAPMOX_IMAGE" && "$registry_host" == *:* ]]; then
+      docker exec -i "$node_container" sh -c "mkdir -p /etc/containerd/certs.d/${registry_host} && cat > /etc/containerd/certs.d/${registry_host}/hosts.toml" <<EOF
+server = "https://${registry_host}"
+[host."https://${registry_host}"]
+  capabilities = ["pull", "resolve"]
+  skip_verify = true
+EOF
     fi
 
     kubectl --kubeconfig "$KIND_KUBECONFIG" wait --for=condition=Ready nodes --all --timeout=180s
