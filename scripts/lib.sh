@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shared helpers for the provider scripts under scripts/iso and scripts/capmox.
-# Sourced by the top-level wrappers and by each provider script.
+# Shared helpers for the CAPMOX scripts.
+# Sourced by the top-level wrappers and by each CAPMOX script.
 
 _LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="${ROOT_DIR:-$(cd "$_LIB_DIR/.." && pwd)}"
@@ -17,10 +17,6 @@ is_true() {
   esac
 }
 
-# Save an explicit TALOS_PROVIDER=... on the command line so sourcing env.sample/.env
-# cannot override it.
-_TALOS_PROVIDER_OVERRIDE="${TALOS_PROVIDER:-}"
-
 for _env_file in "$ROOT_DIR/env.sample" "$ROOT_DIR/.env" "$ROOT_DIR/config/network.env"; do
   if [[ -f "$_env_file" ]]; then
     set -a
@@ -30,19 +26,6 @@ for _env_file in "$ROOT_DIR/env.sample" "$ROOT_DIR/.env" "$ROOT_DIR/config/netwo
   fi
 done
 unset _env_file
-
-if [[ -n "${_TALOS_PROVIDER_OVERRIDE:-}" ]]; then
-  TALOS_PROVIDER="$_TALOS_PROVIDER_OVERRIDE"
-fi
-unset _TALOS_PROVIDER_OVERRIDE
-
-TALOS_PROVIDER="${TALOS_PROVIDER:-iso}"
-TALOS_PROVIDER="${TALOS_PROVIDER,,}"
-case "$TALOS_PROVIDER" in
-  iso|capmox) ;;
-  *) die "unknown TALOS_PROVIDER '$TALOS_PROVIDER' (expected iso or capmox)" ;;
-esac
-export TALOS_PROVIDER
 
 PVE_HOST="${PVE_HOST:-pve1.lab.home.arpa}"
 PVE_ROOT_USER="${PVE_ROOT_USER:-root}"
@@ -57,9 +40,8 @@ pve_ssh() {
 dispatch() {
   local action="$1" script
   shift
-  script="$ROOT_DIR/scripts/$TALOS_PROVIDER/$action.sh"
-  [[ -x "$script" ]] ||
-    die "action '$action' is not available for TALOS_PROVIDER=$TALOS_PROVIDER (missing $script)"
+  script="$ROOT_DIR/scripts/capmox/$action.sh"
+  [[ -x "$script" ]] || die "action '$action' is not available (missing $script)"
   exec "$script" "$@"
 }
 

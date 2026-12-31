@@ -42,7 +42,7 @@ Current lab layout is already the management plane:
 
 - **`vmbr1`** (`172.16.173.0/24`) is the internal management/lab network:
   Talos/CAPI default network, API VIP `172.16.173.30`, dnsmasq/lab DNS,
-  step-ca, DHCP range for ISO, static CAPMOX IPAM `172.16.173.40-49`.
+  step-ca, lab DHCP range for other VMs, static CAPMOX IPAM `172.16.173.40-49`.
 - **`vmbr0`** (`172.30.0.0/24`) is the NAT/internet uplink: gateway
   `172.30.0.1`, default route metric 100, CAPMOX NAT pool
   `172.30.0.50-59`.

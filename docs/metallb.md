@@ -21,7 +21,7 @@ Two dedicated worker nodes per class provide L2 redundancy:
 nodes both extra NICs and keep the `L2Advertisement` interface/node selectors
 below.)
 
-The Talos API VIP and the existing lab MetalLB pool stay on `vmbr1` (`ens19`,
+The Talos API VIP and the existing lab MetalLB pool stay on `vmbr1` (`eth1`,
 `172.16.173.222-224`) and are unrelated to the two new classes.
 
 ## 1. Proxmox bridges and CAPMOX permissions
@@ -208,7 +208,7 @@ Interface names inside Talos depend on device order; verify with:
 talosctl --talosconfig cluster/talosconfig -n <node-ip> get links
 ```
 
-`net0`/`net1` are typically `ens18`/`ens19`, the extra NICs `ens20`/`ens21`.
+`net0`/`net1` are typically `eth0`/`eth1`, the extra NICs `eth2`/`eth3`.
 
 ### Node labels
 
@@ -379,12 +379,12 @@ spec:
 - **External (`vmbr4`)**: real internet traffic reaches the public
   load-balancer IPs through the upstream/Proxmox firewall rules; allow only the
   published ports/services from the internet, and keep the rest blocked.
-- Regular lab services currently using the `vmbr1` pool (`ens19`) are
+- Regular lab services currently using the `vmbr1` pool are
   unaffected.
 
-## Note on existing scripts
+## Note on current automation
 
-`scripts/iso/cluster.sh` currently installs MetalLB and configures only the
-single `talos-pool` on `ens19`/`vmbr1`. The pools/ads above are additional
-resources in `metallb-system`; the dedicated CAPMOX node groups and bridge
-permissions are not automated yet.
+MetalLB is not installed by the CAPMOX `cluster` target yet. Install MetalLB
+and the lab pool manually (or via a future `make metallb` target) before using
+the pools above; the dedicated CAPMOX node groups and bridge permissions are
+not automated yet.

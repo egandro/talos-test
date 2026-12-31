@@ -1,9 +1,8 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status pivot kind-delete download url create create-template stop destroy destroy-template info template-status eject token repair-proxmox-hack lab-hosts all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
+.PHONY: bootstrap bootstrap-status pivot kind-delete download download-url create-template stop destroy destroy-template template-status token repair-proxmox-hack lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove pve-storage pve-storage-remove pve-storage-test pve-storage-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-k8s tuppr-talos bootstrap-k8s
 
 # Full lab stack, in dependency order.
-# MetalLB is installed by the cluster target.
 all:
 	$(MAKE) cluster
 	$(MAKE) cert-manager
@@ -36,16 +35,11 @@ pivot:
 kind-delete:
 	./capmox-bootstrap/scripts/kind.sh delete
 
-# Provider-specific lifecycle targets. TALOS_PROVIDER in .env selects
-# iso (default) or capmox; scripts/<provider>/<action>.sh implements the action.
 download:
 	./scripts/download.sh
 
-url:
+download-url:
 	./scripts/download.sh --url-only
-
-create:
-	./scripts/create.sh
 
 create-template:
 	./scripts/create-template.sh
@@ -59,14 +53,8 @@ destroy:
 destroy-template:
 	./scripts/destroy-template.sh
 
-info:
-	./scripts/info.sh
-
 template-status:
 	./scripts/template-status.sh
-
-eject:
-	./scripts/eject.sh
 
 token:
 	./scripts/token.sh
@@ -237,10 +225,10 @@ cluster-use-ak-registry-remove:
 cluster-use-gitlab-registry:
 	./scripts/cluster-use-gitlab-registry.sh
 
-# --- Node groups: extra nodes, created by the fastlane/airgap runner targets in "all" -------------------
+# --- Node groups: extra CAPMOX/CAPI worker nodes for CI tests ----------------
 # Groups are defined by TALOS_<GROUP>_* in env.sample / .env.
 #   make nodegroup-create GROUP=fastlane [COUNT=3]
-#   make nodegroup-drop   GROUP=fastlane [NODES="talos-fast2"] [FORCE=1] [YES=1]
+#   make nodegroup-drop   GROUP=fastlane
 #   make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=fastlane
 # fastlane-* and airgap-* below are shortcuts for the two defined groups.
 
@@ -248,7 +236,7 @@ nodegroup-create:
 	./scripts/nodegroup.sh $(GROUP) create $(COUNT)
 
 nodegroup-drop:
-	./scripts/nodegroup.sh $(GROUP) drop $(NODES) $(if $(FORCE),--force) $(if $(YES),--yes)
+	./scripts/nodegroup.sh $(GROUP) drop $(if $(FORCE),--force) $(if $(YES),--yes)
 
 nodegroup-status:
 	./scripts/nodegroup.sh $(GROUP) status
@@ -267,13 +255,13 @@ $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
 endef
 $(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
 
-# Runners for the node groups (airgap also gets NetworkPolicies). Part of "all"; they create
-# their node group (extra VMs) if it does not exist yet.
+# GitLab Runner test flavors: fastlane (dedicated nodes) and airgap (NetworkPolicy).
+# Part of "all"; they create their node group if it does not exist yet.
 gitlab-runner-fastlane:
 	./scripts/install-gitlab-runner.sh fastlane
 
-# Airgap runner: jobs tagged "airgap" run in their own namespace, where a
-# NetworkPolicy limits job pods to the lab's GitLab and registry.
+# Airgap runner: jobs tagged "airgap" run in their own namespace with
+# NetworkPolicies limiting job pods to the lab's GitLab and registry.
 gitlab-runner-airgap:
 	./scripts/install-gitlab-runner.sh airgap
 

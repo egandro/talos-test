@@ -3,6 +3,20 @@
 Talos Linux has **no SSH server**. Use the Talos API (`talosctl` over mTLS on
 port 50000) or Kubernetes tooling instead.
 
+## Install talosctl
+
+```bash
+# Debian / Ubuntu
+curl -sL https://talos.dev/install | sh
+# macOS
+brew install talosctl
+# Arch Linux
+sudo pacman -Syu talosctl
+
+# Verify
+talosctl version --client
+```
+
 List node names and IPs:
 
 ```bash

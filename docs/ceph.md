@@ -118,7 +118,7 @@ from the ceph-csi deployment).
 Proxmox and ceph-csi can use the same Ceph cluster independently:
 
 - Proxmox keeps its own storage config — `rbd` for VM disk images, `cephfs`
-  (if configured via `pvesm add cephfs ...`) for backups/ISO/templates/snippets
+  (if configured via `pvesm add cephfs ...`) for backups, templates and snippets
   — with its own cephx user.
 - ceph-csi talks directly to Ceph MON/MDS with its own cephx user and its own
   CephFS path/subvolumes; it does not use Proxmox storage IDs or the

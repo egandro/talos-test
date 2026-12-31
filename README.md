@@ -1,36 +1,16 @@
 # Talos test cluster
 
-Scripts for a Talos Kubernetes cluster (ISO provider) and a CAPMOX base VM
-template (CAPMOX provider) on the Proxmox test lab.
+Scripts for a CAPMOX-based Talos Kubernetes cluster on the Proxmox test lab.
 
 ## Setup
 
 Copy `env.sample` to `.env` and adjust it.
 
-## ISO workflow
-
-Set `TALOS_PROVIDER=iso` in `.env`:
-
-```bash
-make download   # optional: download the Talos ISO
-make create     # create talos-control0/1 and talos-node0/1/2 VMs
-make cluster    # install Talos, bootstrap Kubernetes, configure MetalLB (ejects ISOs)
-make info       # show provider resources (VMs/IPs)
-make stop       # stop VMs
-make destroy    # destroy VMs
-make eject      # detach the Talos ISO from all VMs
-```
-
-`make destroy` removes all `talos-*` VMs. Remove `cluster/` manually to clear
-generated Talos secrets and kubeconfig.
-
 ## CAPMOX workflow
-
-Set `TALOS_PROVIDER=capmox` in `.env`:
 
 ```bash
 make token            # create capmox@pve API token and ACLs, write credentials to .env
-make create-template  # import Talos NoCloud image (not ISO) as disk, create Proxmox template VMID 9000
+make create-template  # import Talos NoCloud image as disk, create Proxmox template VMID 9000
 make template-status  # show template/image/pool info
 
 # bootstrap the workload cluster with a temporary kind cluster
@@ -42,8 +22,8 @@ make kind-delete      # remove kind after verifying the pivot
 ```
 
 `make destroy` destroys CAPMOX VMs but not the base template; remove the
-template and downloaded image with `make destroy-template`. `make stop`/`make
-info` are available for CAPMOX VMs too.
+template and downloaded image with `make destroy-template`. `make stop` and
+`make template-status` are available too.
 
 See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
 [`docs/capi.md`](docs/capi.md) for CAPI worker failure/replacement behavior
@@ -52,7 +32,7 @@ See [`capmox-bootstrap/README.md`](capmox-bootstrap/README.md) for details, and
 The default CAPMOX template uses VMID `TALOS_TEMPLATE_VMID` (9000), storage
 `TALOS_TEMPLATE_STORAGE` (shared), and pool `TALOS_TEMPLATE_POOL` (templates).
 The template is built from the Talos NoCloud qemu-guest-agent image, uses
-`serial0: socket` with default VGA (same console setup as the ISO VMs), and is
+`serial0: socket` with default VGA, and is
 tagged `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`).
 Remove it with `make destroy-template`.
 
@@ -87,7 +67,7 @@ Cluster-specific addresses:
 - MetalLB pool: `172.16.173.222–224`
 - Talos node addresses: DHCP `172.16.173.100–199`
 
-The API VIP and MetalLB IPs float on `vmbr1` (`ens19`). Talos's built-in
+The API VIP and MetalLB IPs float on `vmbr1` (`eth1`). Talos's built-in
 Flannel CNI is used automatically; no extra CNI install is needed.
 
 See [`docs/metallb.md`](docs/metallb.md) for separate `internal-network`
@@ -263,8 +243,8 @@ make pve-storage-remove
 Settings are in `env.sample` (`PROXMOX_CSI_VERSION`, `PROXMOX_CSI_STORAGE`,
 `PROXMOX_CSI_STORAGE_CLASS`, `PROXMOX_CSI_TEST_PVC_SIZE`, ...).
 The existing CAPMOX API token has the CSI permissions for VMs in pool `capi` and
-storage `shared`; if you run it on an ISO cluster whose VMs are not in that pool,
-grant the CSI token `VM.Audit`/`VM.Config.Disk` on those VMs (or use a dedicated
+storage `shared`; for VMs outside that pool grant the CSI token
+`VM.Audit`/`VM.Config.Disk` on those VMs (or use a dedicated
 `kubernetes-csi@pve` token with the `CSI` role).
 
 Local-storage test (spawns a node on `pve2`, pins a `local` StorageClass and
@@ -305,6 +285,10 @@ OpenSSL commands, monitoring and resource notes.
 `make gitlab` also creates the **GitLab** Grafana dashboard ConfigMap from
 `config/grafana-dashboards/gitlab.json`.
 
+See [`docs/gitlab-runner-tests.md`](docs/gitlab-runner-tests.md) for the
+`fastlane` and `airgap` GitLab Runner test flavors and their dedicated CAPMOX
+node groups.
+
 `make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
 and Freelens pod metrics.
 
@@ -343,84 +327,7 @@ See [`docs/artifact-keeper.md`](docs/artifact-keeper.md) for DNS, the admin user
 the `ak` CLI on Debian, Alpine and Arch. `make ak-login` / `make ak-logout` log the local `ak` CLI
 in and out, and `make cluster-use-ak-registry` makes the cluster pull images from its registry.
 
-## Node groups and extra runners
-
-Optional groups of extra worker nodes, managed by `scripts/iso/nodegroup.sh`. They
-are created by `make all` (the `gitlab-runner-fastlane` and `gitlab-runner-airgap`
-targets create the VMs if none exist), or by hand with the commands below. Each group has its own VMs, a
-label and a taint, so only pods that select the label and tolerate the taint run
-there. A group is defined by `TALOS_<GROUP>_*` settings in `env.sample` /
-`.env` (count, sizing, `VM_ID_BASE`, and optional `VM_PREFIX`, `LABELS`,
-`TAINTS`; see the header of the script). Adding a group means adding its
-settings; no script changes.
-
-| Group | Nodes | Label / taint | Runner |
-| --- | --- | --- | --- |
-| `fastlane` | `talos-fast0..` | `runner=true fastlane=true` / `fastlane=true:NoSchedule` | tag `fastlane` |
-| `airgap` | `talos-airgap0..` | `runner=true airgap=true` / `airgap=true:NoSchedule` | tag `airgap`, no internet |
-
-```bash
-make fastlane-create                  # VMs, join, label, taint (COUNT=3 to scale)
-make fastlane-status
-make fastlane-drop NODES=talos-fast2  # cordon, wait for jobs, drain, destroy VM
-make fastlane-drop FORCE=1 YES=1      # all nodes, no waiting, no prompt
-make fastlane-prune                   # clean up after VMs that were deleted by hand
-make fastlane-taint                   # re-apply labels and taint
-make gitlab-runner-fastlane           # the runner for this group
-
-make airgap-create                    # same commands for the airgap group
-make gitlab-runner-airgap
-
-make nodegroup-create GROUP=<group>   # generic form, also nodegroup-drop/-status/...
-```
-
-Jobs opt in with `tags: [fastlane]` or `tags: [airgap]`. No runner takes
-untagged jobs, the default one included (`tags: [default]`); this is deliberate,
-so a job without tags stays pending instead of running on the default runner. Without nodes in the group such jobs stay pending until
-`make <group>-create`. The runners show up in the existing GitLab Runner
-Grafana dashboard's `job` dropdown, so they need no monitoring target of their
-own. `make destroy` also removes the group VMs. After destroying and recreating run
-`make <group>-create` again. Uninstalling a runner
-(`./scripts/install-gitlab-runner.sh <flavor> --uninstall`) also removes its
-entry in GitLab.
-
-### Airgap runner
-
-`make gitlab-runner-airgap` installs a third runner, tagged `airgap`
-(`tags: [airgap]`, no untagged jobs). It is the same runner as the default one,
-but in its own namespace (`gitlab-runner-airgap`), on the `airgap` nodes, with
-NetworkPolicies that cut its job pods off from the internet.
-
-**Why this way (lab decision).** We looked at replacing Flannel with Cilium,
-Calico next to Flannel, and VMs without an internet NIC. For a lab the simplest
-thing that works is Talos' built-in switch: since Talos 1.13 Flannel can ship
-with [kube-network-policies](https://docs.siderolabs.com/kubernetes-guides/cni/flannel),
-enabled by `kubeNetworkPoliciesEnabled: true` in a `KubeFlannelCNIConfig`
-document (`TALOS_NETWORK_POLICIES=true`, applied to the control plane by
-`make cluster`). It enforces plain Kubernetes NetworkPolicy, so there is no
-new CNI and no rebuild-the-world migration. Cilium would only be worth it for
-hostname allowlists or flow logs.
-
-What the policy allows (`config/gitlab-runner-airgap-networkpolicy.yaml.tmpl`):
-
-| Pods | Egress allowed |
-| --- | --- |
-| Job pods | DNS (CoreDNS), GitLab and registry (`NGINX_IP` and ingress-nginx), plus `GITLAB_RUNNER_AIRGAP_ALLOW_CIDRS` |
-| Runner manager | DNS, GitLab and registry, Kubernetes API (`6443` on the lab /24) |
-
-Everything else is denied. This is a lab-grade control: it is IP based (no
-hostname rules) and the kubelet still pulls job images from the node, which
-NetworkPolicy does not cover. A cluster must have flannel's policy support
-enabled (`TALOS_NETWORK_POLICIES=true`, the default for new clusters);
-otherwise NetworkPolicy objects are accepted but silently not enforced. On a
-cluster created earlier, patch the control planes with the `KubeFlannelCNIConfig`
-document above and re-apply the flannel manifest (do not use `talosctl
-upgrade-k8s`: it would also drop the `lab.home.arpa` CoreDNS forward).
-
-Test it from a job: `git clone` of a GitLab project works, `curl https://example.com`
-fails.
-
-### Kubeconfig
+## Kubeconfig
 
 `make cluster` writes `cluster/kubeconfig`:
 

@@ -11,7 +11,7 @@ and removes the kind cluster.
 - `.tools/` — locally downloaded `kind` and `clusterctl` (gitignored)
 - `.state/` — temporary kind kubeconfig, user-data, rendered manifest (gitignored)
 - `../cluster/kubeconfig`, `../cluster/talosconfig` — final workload cluster
-  credentials, same location as the ISO workflow (gitignored)
+  credentials (gitignored)
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ make template-status  # shows template/tags/image/pool info
 - Storage/pool: `shared` / `templates`
 - Built from the Talos Image Factory NoCloud image with `siderolabs/qemu-guest-agent`
 - Hardware: `virtio-scsi-single` qcow2 disk, `cpu host`, agent enabled, RNG, serial socket
-- Console: `serial0: socket` with default VGA (same behavior as the ISO VMs)
+- Console: `serial0: socket` with default VGA
 - Tags: `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`)
 - No network devices baked in; CAPMOX defines them per machine template
 - Rebuild with `make create-template` / `./scripts/capmox/create-template.sh --force` (in `talos-test`)
@@ -49,7 +49,7 @@ TALOS_VERSION=v1.15.0
 
 ## Run
 
-From the repository root (with `TALOS_PROVIDER=capmox` in `.env`):
+From the repository root:
 
 ```bash
 # 1. Download kind/clusterctl into capmox-bootstrap/.tools and create the

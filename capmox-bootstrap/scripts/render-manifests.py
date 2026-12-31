@@ -65,10 +65,11 @@ kind: KubeletConfig
 extraArgs:
   cloud-provider: external"""
 
+network_policies = e('TALOS_NETWORK_POLICIES', 'true').lower() in ('1', 'true', 'yes', 'y', 'on')
 flannel_patch = f"""apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 extraArgs:
-  - --iface={e('CAPMOX_VIP_INTERFACE')}"""
+  - --iface={e('CAPMOX_VIP_INTERFACE')}{chr(10) + 'kubeNetworkPoliciesEnabled: true' if network_policies else ''}"""
 
 talos_api_access_patch = """machine:
   features:

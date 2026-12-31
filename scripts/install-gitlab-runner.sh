@@ -5,7 +5,7 @@
 #
 # No runner runs untagged jobs (RUN_UNTAGGED=false); every job needs the runner's tag.
 # "fastlane" is a second runner that only takes jobs tagged "fastlane" and
-# only schedules them on the fastlane nodes (see scripts/iso/nodegroup.sh).
+# only schedules them on the fastlane nodes (see scripts/nodegroup.sh).
 # "airgap" is a runner for jobs tagged "airgap" on the airgap nodes, in its own namespace,
 # where NetworkPolicy limits job pods to the lab's GitLab and registry.
 set -Eeuo pipefail
@@ -45,7 +45,7 @@ NGINX_IP="${NGINX_IP:-172.16.173.222}"
 STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
 
 # node_selector / node_tolerations for a node group, from the same settings
-# scripts/iso/nodegroup.sh uses to label and taint the nodes.
+# scripts/nodegroup.sh uses to label and taint the nodes.
 node_group_scheduling() { # group
   local g="$1" up="${1^^}" labels_var taints_var labels taints kv t pad='        '
   labels_var="TALOS_${up}_LABELS"
