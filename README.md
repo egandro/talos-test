@@ -100,8 +100,11 @@ CAPMOX nodes.
 make tuppr       # install the tuppr controller in system-upgrade
 make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
 make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
+make bootstrap-k8s VERSION=v1.37.4  # set CAPI node version for future nodes (rolls nodes)
 make tuppr-remove
 ```
+
+These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster.
 
 Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
 control-plane machines; new CAPMOX clusters get it automatically. See

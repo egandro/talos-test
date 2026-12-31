@@ -94,6 +94,15 @@ Tuppr upgrades to exactly the version specified. It does **not** enforce
 Talos's sequential minor-version upgrade path (e.g. v1.14 -> v1.15 -> v1.16);
 choose valid next versions yourself.
 
+Note: this upgrades existing nodes only. New nodes still clone template `9000`
+with its old Talos image; rebuild it for future nodes with:
+
+```bash
+./scripts/capmox/create-template.sh --version <target> --force
+```
+
+and bump the bootstrap Talos version in the cluster manifests for new clusters.
+
 ## Upgrade Kubernetes
 
 ```bash
@@ -112,6 +121,18 @@ kubectl --kubeconfig cluster/kubeconfig -n system-upgrade describe kubernetesupg
 
 A `KubernetesUpgrade` and a `TalosUpgrade` never run concurrently; whichever
 starts first runs to completion and the other waits in `Pending`.
+
+This upgrades existing nodes only. New nodes take their Kubernetes version from
+the CAPI `MachineDeployment`/`TalosControlPlane` version; set it for future
+nodes with:
+
+```bash
+make bootstrap-k8s VERSION=v1.38.0
+```
+
+That patches those CAPI objects, so CAPI rolls the affected nodes (new
+Machines are created at the new version). For new clusters, set the bootstrap
+Kubernetes version in `.env`/manifests instead.
 
 ## Uninstall
 
