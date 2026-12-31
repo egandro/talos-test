@@ -6,7 +6,7 @@ Scripts for a CAPMOX-based Talos Kubernetes cluster on the Proxmox test lab.
 
 Copy `env.sample` to `.env` and adjust it.
 
-## CAPMOX workflow
+## Installation via CAPMOX
 
 ```bash
 make pve-token            # create capmox@pve API token and ACLs, write credentials to .env
@@ -36,21 +36,18 @@ The template is built from the Talos NoCloud qemu-guest-agent image, uses
 tagged `capi,talos,template,qemu` (override with `TALOS_TEMPLATE_TAGS`).
 Remove it with `make destroy-template`.
 
+`make cluster` exits early if the cluster is already healthy.
+
+## Kubeconfig
+
+`make cluster` writes `cluster/kubeconfig`:
+
 ```bash
-make cert-manager  # install cert-manager with the step-ca ACME issuer
-make ingress       # install ingress-nginx
-make nginx-demo    # deploy a demo site with a step-ca cert
-make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
-make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
-make metrics-server # install metrics-server for kubectl top / HPA
-make postgresql    # external PostgreSQL for GitLab
-make valkey        # external Valkey for GitLab
-make garage        # external Garage S3 storage for GitLab
-make garage-token  # print the Garage web admin token
-make gitlab        # install GitLab CE and its container registry
+export KUBECONFIG="$PWD/cluster/kubeconfig"
+kubectl get nodes
 ```
 
-`make cluster` exits early if the cluster is already healthy.
+`cluster/` contains Talos/Kubernetes secrets and is gitignored.
 
 ## Network
 
@@ -73,24 +70,6 @@ Flannel CNI is used automatically; no extra CNI install is needed.
 See [`docs/metallb.md`](docs/metallb.md) for separate `internal-network`
 (`vmbr3`) and `external-network` (`vmbr4`) MetalLB VIP classes on dedicated
 CAPMOX nodes.
-
-## Cluster upgrades (tuppr)
-
-```bash
-make tuppr       # install the tuppr controller in system-upgrade
-make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
-make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
-make bootstrap-k8s VERSION=v1.37.4  # set CAPI node version for future nodes (rolls nodes)
-make repair-proxmox-hack            # workaround CAPMOX v0.9.2 deletion bug (auto in bootstrap-k8s)
-make tuppr-remove
-```
-
-These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster. `repair-proxmox-hack` is a temporary workaround for CAPMOX v0.9.2 failing VM deletion on Proxmox >= 9.2.31 (see [`docs/tuppr.md`](docs/tuppr.md#capmox-v092-deletion-bug-workaround)).
-
-Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
-control-plane machines; new CAPMOX clusters get it automatically. See
-[`docs/tuppr.md`](docs/tuppr.md) for prerequisites (including existing-cluster
-machine-config patching), watching rollouts, and versioning notes.
 
 ### DNS
 
@@ -121,6 +100,77 @@ Use `https://172.16.173.30:6443` or `https://talos-api.lab.home.arpa:6443`.
 Use the individual node IPs with `talosctl`, not the VIP. See
 [`docs/talos.md`](docs/talos.md) for node access (no SSH; `talosctl -n <ip>`,
 `kubectl debug node/...`, Proxmox console).
+
+### Node DNS and the lab names (image pulls)
+
+Image pulls are done by the node's container runtime, which uses the **node's own DNS**, not
+CoreDNS. The nodes get their DNS server from DHCP (`172.30.0.1`), and that server does not know
+`*.lab.home.arpa`, so a pull from `registry.lab.home.arpa` (GitLab registry) or `artifacts.lab.home.arpa`
+failed with `lookup ... on 127.0.0.53:53: no such host`, even though pods resolve the names (CoreDNS
+forwards to the lab dnsmasq). The GitLab registry had the same problem.
+
+`make lab-hosts` is the workaround: it adds Talos `machine.network.extraHostEntries`
+(the node's `/etc/hosts`) on all nodes, no reboot, mapping `NGINX_IP` to the GitLab, registry and
+Artifact Keeper host names. `make cluster-use-gitlab-registry` and `make cluster-use-ak-registry` run it
+itself. Notes:
+
+- The entries must follow `NGINX_IP`; rerun the target if the ingress address changes. Re-running is
+  safe: names a node already has are skipped (Talos appends list entries, so earlier versions piled
+  up duplicates; they are harmless). More names go in `.env`: `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"`
+  (names for `NGINX_IP`) and `LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 x y"`
+  (other IPs), see `env.sample`.
+- `./scripts/lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
+- The proper fix is a DNS server for the nodes that knows the lab names (for example the lab
+  dnsmasq on `172.16.173.10`, which also forwards public names) set in the machine config
+  (`machine.network.nameservers`) or handed out by DHCP.
+- Check on a node: `talosctl -e <cp-ip> -n <node-ip> read /etc/hosts`.
+- The GitLab registry keeps its data in Garage and by default redirects pulls to Garage's in-cluster
+  address, which the nodes cannot resolve either. `registry.storage.redirect.disable: true` in
+  `config/gitlab-values.yaml.tmpl` makes the registry stream the layers itself.
+
+## Cluster upgrades (tuppr)
+
+```bash
+make tuppr       # install the tuppr controller in system-upgrade
+make tuppr-talos # apply TalosUpgrade to TUPPR_TALOS_VERSION
+make tuppr-k8s   # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION
+make bootstrap-k8s VERSION=v1.37.4  # set CAPI node version for future nodes (rolls nodes)
+make repair-proxmox-hack            # workaround CAPMOX v0.9.2 deletion bug (auto in bootstrap-k8s)
+make tuppr-remove
+```
+
+These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster. `repair-proxmox-hack` is a temporary workaround for CAPMOX v0.9.2 failing VM deletion on Proxmox >= 9.2.31 (see [`docs/tuppr.md`](docs/tuppr.md#capmox-v092-deletion-bug-workaround)).
+
+Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
+control-plane machines; new CAPMOX clusters get it automatically. See
+[`docs/tuppr.md`](docs/tuppr.md) for prerequisites (including existing-cluster
+machine-config patching), watching rollouts, and versioning notes.
+
+## Lab payloads
+
+Install after the cluster exists (`cluster/kubeconfig`):
+
+```bash
+make cert-manager  # install cert-manager with the step-ca ACME issuer
+make ingress       # install ingress-nginx
+make nginx-demo    # deploy a demo site with a step-ca cert
+make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
+make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
+make metrics-server # install metrics-server for kubectl top / HPA
+make pve-storage   # Proxmox CSI plugin + pve-storage StorageClass
+make cephfs-token  # ceph-csi CephX user/key + Secret (optional CephFS storage)
+make postgresql    # external PostgreSQL for GitLab
+make valkey        # external Valkey for GitLab
+make garage        # external Garage S3 storage for GitLab
+make garage-token  # print the Garage web admin token
+make gitlab        # install GitLab CE and its container registry
+make gitlab-admin  # create the labadmin GitLab admin user
+make gitlab-runner # default GitLab Runner (tag: default)
+make gitlab-runner-fastlane  # fastlane runner + dedicated CAPI node group
+make gitlab-runner-airgap    # airgap runner + NetworkPolicy + dedicated node group
+```
+
+See the sections below for details on each component.
 
 ## TLS
 
@@ -191,7 +241,12 @@ Remove the stack with:
 
 `local-path-provisioner` is kept because GitLab will use it.
 
-## Proxmox CSI storage (`pve-storage`)
+`make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
+and Freelens pod metrics.
+
+## Storage
+
+### Proxmox CSI storage (`pve-storage`)
 
 Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
 and creates a StorageClass named `pve-storage` backed by Proxmox storage `shared`.
@@ -260,6 +315,10 @@ StorageClass parameters, tests, and uninstall, [`docs/capmox.md`](docs/capmox.md
 for CAPMOX CPU-type/template notes, and [`docs/ceph.md`](docs/ceph.md) for
 direct CephFS access from Kubernetes via ceph-csi.
 
+### CephFS (`ceph-csi`)
+
+`make cephfs-token` creates the CephX user/key (`kubernetes`, path `/`) and applies the `cephfs-secret` Kubernetes Secret; `make cephfs-token ROTATE=1` rotates it, `DELETE=1` removes user + Secret. The CephFS data is mounted directly by ceph-csi on the same CephFS volume Proxmox uses for its `cephfs` storage (bypassing the Proxmox UI/storage API). See [`docs/ceph.md`](docs/ceph.md) for static PV, dynamic StorageClass, placement details, and the `pve-storage` coexistence notes.
+
 ## GitLab CE
 
 GitLab CE is installed from the GitLab Helm chart with external PostgreSQL,
@@ -289,36 +348,6 @@ See [`docs/gitlab-runner-tests.md`](docs/gitlab-runner-tests.md) for the
 `fastlane` and `airgap` GitLab Runner test flavors and their dedicated CAPMOX
 node groups.
 
-`make metrics-server` installs metrics-server for `kubectl top`, the GitLab HPAs
-and Freelens pod metrics.
-
-## Node DNS and the lab names (image pulls)
-
-Image pulls are done by the node's container runtime, which uses the **node's own DNS**, not
-CoreDNS. The nodes get their DNS server from DHCP (`172.30.0.1`), and that server does not know
-`*.lab.home.arpa`, so a pull from `registry.lab.home.arpa` (GitLab registry) or `artifacts.lab.home.arpa`
-failed with `lookup ... on 127.0.0.53:53: no such host`, even though pods resolve the names (CoreDNS
-forwards to the lab dnsmasq). The GitLab registry had the same problem.
-
-`make lab-hosts` is the workaround: it adds Talos `machine.network.extraHostEntries`
-(the node's `/etc/hosts`) on all nodes, no reboot, mapping `NGINX_IP` to the GitLab, registry and
-Artifact Keeper host names. `make cluster-use-gitlab-registry` and `make cluster-use-ak-registry` run it
-itself. Notes:
-
-- The entries must follow `NGINX_IP`; rerun the target if the ingress address changes. Re-running is
-  safe: names a node already has are skipped (Talos appends list entries, so earlier versions piled
-  up duplicates; they are harmless). More names go in `.env`: `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"`
-  (names for `NGINX_IP`) and `LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 x y"`
-  (other IPs), see `env.sample`.
-- `./scripts/lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
-- The proper fix is a DNS server for the nodes that knows the lab names (for example the lab
-  dnsmasq on `172.16.173.10`, which also forwards public names) set in the machine config
-  (`machine.network.nameservers`) or handed out by DHCP.
-- Check on a node: `talosctl -e <cp-ip> -n <node-ip> read /etc/hosts`.
-- The GitLab registry keeps its data in Garage and by default redirects pulls to Garage's in-cluster
-  address, which the nodes cannot resolve either. `registry.storage.redirect.disable: true` in
-  `config/gitlab-values.yaml.tmpl` makes the registry stream the layers itself.
-
 ## Artifact Keeper
 
 `make artifact-keeper` installs [Artifact Keeper](https://github.com/artifact-keeper/artifact-keeper)
@@ -326,14 +355,3 @@ with its Helm chart (`make artifact-keeper-remove` uninstalls it). It is not par
 See [`docs/artifact-keeper.md`](docs/artifact-keeper.md) for DNS, the admin user and installing
 the `ak` CLI on Debian, Alpine and Arch. `make ak-login` / `make ak-logout` log the local `ak` CLI
 in and out, and `make cluster-use-ak-registry` makes the cluster pull images from its registry.
-
-## Kubeconfig
-
-`make cluster` writes `cluster/kubeconfig`:
-
-```bash
-export KUBECONFIG="$PWD/cluster/kubeconfig"
-kubectl get nodes
-```
-
-`cluster/` contains Talos/Kubernetes secrets and is gitignored.
