@@ -9,7 +9,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CAPMOX_CAPI_POOL="${CAPMOX_CAPI_POOL:-capi}"
 
 pool_json="$(pve_ssh "pvesh get /pools/$(printf '%q' "$CAPMOX_CAPI_POOL") --output-format json 2>/dev/null" || true)"
-[[ -n "$pool_json" ]] || die "pool $CAPMOX_CAPI_POOL not found on ${PVE_HOST} (run 'make token' first)"
+[[ -n "$pool_json" ]] || die "pool $CAPMOX_CAPI_POOL not found on ${PVE_HOST} (run 'make pve-token' first)"
 mapfile -t vms < <(jq -r '.members[]? | select(.type == "qemu") |
   [(.vmid // (.id | split("/")[1])), (.node // "")] | @tsv' <<<"$pool_json")
 

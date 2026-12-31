@@ -9,7 +9,7 @@ Copy `env.sample` to `.env` and adjust it.
 ## CAPMOX workflow
 
 ```bash
-make token            # create capmox@pve API token and ACLs, write credentials to .env
+make pve-token            # create capmox@pve API token and ACLs, write credentials to .env
 make create-template  # import Talos NoCloud image as disk, create Proxmox template VMID 9000
 make template-status  # show template/image/pool info
 

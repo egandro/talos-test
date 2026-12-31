@@ -31,7 +31,7 @@ This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
 
 The plugin token needs VM disk/config permissions on the cluster VMs and
 `Datastore.Allocate*`/`Datastore.Audit` on `shared`. The CAPMOX token created by
-`make token` has these for VMs in pool `capi` and storage `shared`.
+`make pve-token` has these for VMs in pool `capi` and storage `shared`.
 
 Override the StorageClass defaults in `.env`:
 
@@ -152,7 +152,7 @@ What it creates:
 
 The script only talks to the Kubernetes API (kubectl); no SSH to Proxmox is
 needed. The CAPMOX/CSI token needs `PVEDatastoreAdmin` on `local` (handled by
-`make token` / `CAPMOX_DATASTORES`, and already applied on the lab cluster).
+`make pve-token` / `CAPMOX_DATASTORES`, and already applied on the lab cluster).
 
 Remove everything (nginx, PVC/PV + local Proxmox disk, StorageClass, and the
 spawned node/VM):

@@ -33,7 +33,7 @@ reachable L2 segments from the hosts that need to reach the load-balancer IPs:
 - `vmbr4`: external network (public IP subnet behind the firewall rules)
 
 Add both bridges to the CAPMOX token's SDN permissions (`CAPMOX_BRIDGES`) and
-re-run `make token` when creating/updating the token:
+re-run `make pve-token` when creating/updating the token:
 
 ```dotenv
 CAPMOX_BRIDGES="vmbr0 vmbr1 vmbr3 vmbr4"

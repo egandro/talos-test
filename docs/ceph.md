@@ -56,16 +56,15 @@ is just a path inside that volume:
 3. A dedicated cephx user for Kubernetes, with caps limited to the intended
    filesystem/path (separate from Proxmox's Ceph user).
 
-Create/update it with the tool in `proxmox-docker-testing` (uses
-`ceph fs authorize` via the PVE containers; defaults to user `kubernetes`, path
-`/`, output as a ready-to-apply Secret):
+Create/update it from `talos-test` (uses the `PROXMOX_*` SSH settings and
+`ceph fs authorize` on the PVE node; defaults to user `kubernetes`, path `/`,
+and applies the Secret with `cluster/kubeconfig`):
 
 ```bash
-cd ../proxmox-docker-testing
-# defaults: CEPH_K8S_USER=kubernetes CEPH_K8S_PATH=/
-make cephfs-k8s-key | kubectl --kubeconfig ../talos-test/cluster/kubeconfig apply -f -
-# restrict to a path: CEPH_K8S_PATH=/foo make cephfs-k8s-key | kubectl ... -f -
-# rotate key: make cephfs-k8s-key ROTATE=1 | kubectl ... -f -
+make cephfs-token
+# restrict to a path: CEPH_K8S_PATH=/foo make cephfs-token
+# rotate key: make cephfs-token ROTATE=1
+# remove user + Secret: make cephfs-token DELETE=1
 ```
 
 That Secret uses `data` (base64) fields. A manual equivalent with `stringData`:

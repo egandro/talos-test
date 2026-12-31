@@ -18,7 +18,7 @@ and removes the kind cluster.
 The Proxmox API token and template are prepared by the parent repo:
 
 ```bash
-make token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
+make pve-token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
 make create-template  # downloads the NoCloud image if needed and creates template VMID 9000
 make template-status  # shows template/tags/image/pool info
 ```
