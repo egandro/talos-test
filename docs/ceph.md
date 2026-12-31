@@ -26,7 +26,7 @@ The lab has one Ceph cluster with CephFS `cephfs` (metadata pool
   VM disk images on CephFS storage.
 - **Kubernetes side**: ceph-csi connects straight to the Ceph MONs/MDS, creates
   or mounts paths directly in the CephFS root (`/foo`, dynamic subvolumes under
-  `/volumes/...`), and mounts them into pods. Nothing is registered in Proxmox
+  `/volumes/k8s-talos-test/...`), and mounts them into pods. Nothing is registered in Proxmox
   storage config and no Proxmox API is used.
 
 Because both use the same CephFS filesystem, a Kubernetes PVC backed by CephFS
@@ -166,4 +166,4 @@ Proxmox and ceph-csi share the CephFS volume while staying independent:
 - The `pve-storage` Proxmox CSI plugin (`shared` VM disks) continues to work
   normally.
 - Because it is the same CephFS filesystem, keep Kubernetes paths (e.g. `/foo`
-  or `/volumes/...`) disjoint from Proxmox content (`dump/`, `template/`).
+  or `/volumes/k8s-talos-test/...`) disjoint from Proxmox content (`dump/`, `template/`).
