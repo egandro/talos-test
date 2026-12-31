@@ -60,15 +60,16 @@ make bootstrap
 #    cluster/kubeconfig and cluster/talosconfig.
 make cluster
 
-# Optional: inspect status while things come up.
+# Optional: inspect kind bootstrap or workload cluster status.
 make bootstrap-status
+make cluster-status
 
 # 3. Install the same providers into the workload Talos cluster, pivot with
 #    clusterctl move, and verify the target controllers reconcile the cluster.
 make pivot
 
 # 4. After verifying the pivot, delete the temporary kind cluster.
-make kind-delete
+make bootstrap-delete
 ```
 
 Direct scripts remain available under `capmox-bootstrap/scripts/`.

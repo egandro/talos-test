@@ -42,8 +42,9 @@ Usage: $(basename "$0") --k8s|--talos|--bootstrap-k8s <version>
   --k8s          KubernetesUpgrade 'kubernetes' to TUPPR_KUBERNETES_VERSION
   --talos        TalosUpgrade 'cluster' to TUPPR_TALOS_VERSION
   --bootstrap-k8s <version>
-                 Patch CAPI MachineDeployment/TalosControlPlane versions so future
-                 nodes bootstrap with <version> (CAPI rolls affected nodes).
+                 Patch CAPI MachineDeployment/TalosControlPlane versions with
+                 OnDelete rollout strategy so future/replacement nodes bootstrap
+                 with <version> without rolling existing nodes.
                  Falls back to VERSION / BOOTSTRAP_KUBERNETES_VERSION /
                  TALOS_K8S_VERSION.
 
@@ -67,24 +68,15 @@ ensure_capi_stable() {
   if ! kubectl get crd machinedeployments.cluster.x-k8s.io >/dev/null 2>&1; then
     return 0
   fi
-  reasons="$(kubectl -n "$ns" get taloscontrolplanes -o json 2>/dev/null | jq -r '
-    .items[]? |
-    ([.status.conditions[]? | select(.type == "Ready") | .status] | first // "Unknown") as $ready |
-    ([.status.conditions[]? | select(.type == "MachinesSpecUpToDate") | .status] | first // "True") as $uptodate |
-    ([.status.conditions[]? | select(.type == "Resized") | .status] | first // "True") as $resized |
-    select($ready != "True" or $uptodate != "True" or $resized != "True") |
-    "TalosControlPlane \(.metadata.name): Ready=\($ready) MachinesSpecUpToDate=\($uptodate) Resized=\($resized)"
-  ' 2>/dev/null || true)"
-  reasons+=$'\n'"$(kubectl -n "$ns" get machinedeployments -o json 2>/dev/null | jq -r '
+  reasons="$(kubectl -n "$ns" get machinedeployments -o json 2>/dev/null | jq -r '
     .items[]? |
     .metadata.name as $n |
     (.status.conditions // []) as $c |
-    ([$c[] | select(.type == "MachinesUpToDate") | .status] | first // "True") as $uptodate |
     ([$c[] | select(.type == "RollingOut") | .status] | first // "False") as $rolling |
     ([$c[] | select(.type == "ScalingUp") | .status] | first // "False") as $up |
     ([$c[] | select(.type == "ScalingDown") | .status] | first // "False") as $down |
-    select($uptodate != "True" or $rolling == "True" or $up == "True" or $down == "True") |
-    "MachineDeployment \($n): MachinesUpToDate=\($uptodate) RollingOut=\($rolling) ScalingUp=\($up) ScalingDown=\($down)"
+    select($rolling == "True" or $up == "True" or $down == "True") |
+    "MachineDeployment \($n): RollingOut=\($rolling) ScalingUp=\($up) ScalingDown=\($down)"
   ' 2>/dev/null || true)"
   reasons+=$'\n'"$(kubectl -n "$ns" get machines -o json 2>/dev/null | jq -r '
     .items[]? |
@@ -102,31 +94,7 @@ ensure_capi_stable() {
   reasons="$(grep -v '^$' <<<"$reasons" || true)"
   if [[ -n "$reasons" ]]; then
     printf '%s\n' "$reasons" >&2
-    die "CAPI rollout is still in progress; wait for 'make bootstrap-k8s' / CAPI to settle before starting a Tuppr upgrade"
-  fi
-}
-
-# Refuse a CAPI node-version rollout while a Tuppr upgrade is active.
-ensure_no_tuppr_upgrade() {
-  local ns="$1" active=""
-  if kubectl get crd kubernetesupgrades.tuppr.home-operations.com >/dev/null 2>&1; then
-    active+="$(kubectl -n "$ns" get kubernetesupgrades -o json 2>/dev/null | jq -r '
-      .items[]? | (.status.phase // "") as $p |
-      select($p != "" and $p != "Completed" and $p != "Failed") |
-      "KubernetesUpgrade \(.metadata.name): phase=\($p)"
-    ' 2>/dev/null || true)"
-  fi
-  if kubectl get crd talosupgrades.tuppr.home-operations.com >/dev/null 2>&1; then
-    active+=$'\n'"$(kubectl -n "$ns" get talosupgrades -o json 2>/dev/null | jq -r '
-      .items[]? | (.status.phase // "") as $p |
-      select($p != "" and $p != "Completed" and $p != "Failed") |
-      "TalosUpgrade \(.metadata.name): phase=\($p)"
-    ' 2>/dev/null || true)"
-  fi
-  active="$(grep -v '^$' <<<"$active" || true)"
-  if [[ -n "$active" ]]; then
-    printf '%s\n' "$active" >&2
-    die "Tuppr upgrade is in progress; wait for it to finish before rolling CAPI nodes with bootstrap-k8s"
+    die "CAPI rollout is still in progress; wait for CAPI to settle before starting a Tuppr upgrade"
   fi
 }
 
@@ -139,7 +107,6 @@ if [[ "$kind" == bootstrap-k8s ]]; then
   [[ "$version" == v* ]] || version="v$version"
   ns="${CAPMOX_NAMESPACE:-capi}"
 
-  ensure_no_tuppr_upgrade "${TUPPR_NAMESPACE:-system-upgrade}"
   kubectl get crd machinedeployments.cluster.x-k8s.io >/dev/null 2>&1 ||
     die "CAPI is not installed in the workload cluster yet; run 'make pivot' first"
   mapfile -t mds < <(kubectl -n "$ns" get machinedeployments -o name 2>/dev/null || true)
@@ -149,46 +116,22 @@ if [[ "$kind" == bootstrap-k8s ]]; then
   fi
 
   for md in "${mds[@]}"; do
-    log "patching $md template version -> $version"
+    log "patching $md template version -> $version (rollout strategy OnDelete)"
     kubectl -n "$ns" patch "$md" --type=merge \
-      -p "{\"spec\":{\"template\":{\"spec\":{\"version\":\"$version\"}}}}"
+      -p "{\"spec\":{\"rollout\":{\"strategy\":{\"type\":\"OnDelete\",\"rollingUpdate\":null}},\"template\":{\"spec\":{\"version\":\"$version\"}}}}"
   done
   for tcp in "${tcps[@]}"; do
-    log "patching $tcp version -> $version"
+    log "patching $tcp version -> $version (rollout strategy OnDelete)"
     kubectl -n "$ns" patch "$tcp" --type=merge \
-      -p "{\"spec\":{\"version\":\"$version\"}}"
+      -p "{\"spec\":{\"rolloutStrategy\":{\"type\":\"OnDelete\",\"rollingUpdate\":null},\"version\":\"$version\"}}"
   done
 
   kubectl -n "$ns" get machinedeployments,taloscontrolplanes
   echo
-  echo "Future nodes will bootstrap with Kubernetes $version."
-  echo "NOTE: changing the MachineDeployment template makes CAPI roll the affected"
-  echo "nodes (new Machines are created at $version)."
+  echo "Future and replacement nodes will bootstrap with Kubernetes $version."
+  echo "Existing nodes are not recreated (CAPI rollout strategy is OnDelete);"
+  echo "upgrade them in place with 'make tuppr-k8s TUPPR_KUBERNETES_VERSION=$version'."
   echo "For future clusters set the bootstrap Kubernetes version to $version in .env/manifests."
-
-  log "waiting for CAPI rollout to $version"
-  deadline=$((SECONDS + ${BOOTSTRAP_K8S_TIMEOUT:-1800}))
-  while true; do
-    machines_json="$(kubectl -n "$ns" get machines -o json 2>/dev/null || echo '{"items":[]}')"
-    pms_deleting="$(kubectl -n "$ns" get proxmoxmachines -o json 2>/dev/null |
-      jq '[.items[]? | select(.metadata.deletionTimestamp != null)] | length' 2>/dev/null || echo 0)"
-    total="$(jq -r '[.items[]? | select((.metadata.deletionTimestamp // "") == "")] | length' <<<"$machines_json")"
-    not_done="$(jq -r --arg v "$version" '
-      [.items[]? |
-        select((.metadata.deletionTimestamp // "") == "") |
-        select(.spec.version != $v or
-          ([.status.conditions[]? | select(.type == "Ready") | .status] | first) != "True")] |
-      length' <<<"$machines_json")"
-    if [[ "$pms_deleting" == "0" && "$not_done" == "0" && "$total" -gt 0 ]]; then
-      log "CAPI rollout complete: $total Machines at $version"
-      break
-    fi
-    if ((SECONDS >= deadline)); then
-      kubectl -n "$ns" get machines,machinedeployments,taloscontrolplanes,proxmoxmachines -o wide || true
-      die "timed out waiting for CAPI rollout to $version"
-    fi
-    sleep 5
-  done
   exit 0
 fi
 
@@ -231,9 +174,8 @@ EOF
   echo "Watch: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE get kubernetesupgrade kubernetes -w"
   echo "Detail: kubectl --kubeconfig $KUBECONFIG_FILE -n $TUPPR_NAMESPACE describe kubernetesupgrade kubernetes"
   echo
-  echo "WARNING: KubernetesUpgrade upgrades existing nodes only. New nodes created later"
-  echo "from the current CAPI MachineDeployment/Talos bootstrap still use the old"
-  echo "Kubernetes bootstrap version instead of $version. Set it for future nodes with:"
+  echo "NOTE: KubernetesUpgrade upgrades existing nodes in place. To make future/replacement"
+  echo "nodes start at $version without rolling existing nodes, run:"
   echo "  make bootstrap-k8s VERSION=$version"
 else
   existing_phase="$(kubectl -n "$TUPPR_NAMESPACE" get talosupgrade cluster -o jsonpath='{.status.phase}' 2>/dev/null || true)"

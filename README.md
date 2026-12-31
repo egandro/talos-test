@@ -41,9 +41,10 @@ make template-status  # show template/image/pool info
 # bootstrap the workload cluster with a temporary kind cluster
 make bootstrap        # create kind cluster and install CAPMOX/Talos CAPI providers
 make cluster          # apply manifests, wait for the workload cluster, save kubeconfig/talosconfig
-make bootstrap-status # optional status
+make bootstrap-status # optional bootstrap kind status
+make cluster-status   # optional workload cluster status
 make pivot            # install providers in Talos and pivot management
-make kind-delete      # remove kind after verifying the pivot
+make bootstrap-delete # remove kind after verifying the pivot
 ```
 
 `make destroy` destroys CAPMOX VMs but not the base template; remove the
@@ -157,21 +158,29 @@ itself. Notes:
 
 ```bash
 make tuppr        # install the tuppr controller in system-upgrade
-make tuppr-talos  # apply TalosUpgrade to TUPPR_TALOS_VERSION
-make tuppr-k8s    # apply KubernetesUpgrade to TUPPR_KUBERNETES_VERSION (in-place)
+make tuppr-talos TUPPR_TALOS_VERSION=v1.15.0       # apply TalosUpgrade (in-place)
+make bootstrap-k8s VERSION=v1.37.4                 # future/replacement nodes use v1.37.4 (no rollout)
+make tuppr-k8s TUPPR_KUBERNETES_VERSION=v1.37.4    # apply KubernetesUpgrade (in-place)
 make tuppr-status # show Kubernetes/Talos upgrade status + node kubelet and Talos versions
-# separately, ONLY after the upgrade above has Completed:
-make bootstrap-k8s VERSION=v1.37.4  # align CAPI desired version for new/recreated nodes (rolls nodes)
 make tuppr-remove
 ```
 
-`tuppr-k8s` and `bootstrap-k8s` are not alternatives and must not run at the
-same time: `tuppr-k8s` upgrades existing nodes in place, while `bootstrap-k8s`
-rolls/replaces CAPI nodes so future nodes start at that version.
+- `make tuppr-k8s` upgrades the existing nodes in place (`KubernetesUpgrade`).
+- `make bootstrap-k8s VERSION=...` updates the CAPI `MachineDeployment`/`TalosControlPlane`
+  desired version with `OnDelete` rollout strategy: existing nodes are **not**
+  recreated, while future and replacement nodes bootstrap with that version.
+- Recommended order is `bootstrap-k8s` first (so any node created/replaced during
+  the upgrade already starts at the new version), then `tuppr-k8s` to upgrade the
+  existing nodes in place. `bootstrap-k8s` waits for no CAPI rollout and does not
+  delete VMs.
+- A previously `Failed` upgrade CR is recreated on the next `make tuppr-k8s` /
+  `make tuppr-talos`. `tuppr-k8s`/`tuppr-talos` still refuse to start while a
+  CAPI rollout or unhealthy Machine is in progress.
 
-These upgrade existing nodes only: for Talos, rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`; for Kubernetes, run `make bootstrap-k8s VERSION=<target>` so new nodes bootstrap with that version (CAPI rolls affected nodes), or set the bootstrap version before creating a new cluster..
-
-**Do NOT run `make bootstrap-k8s` at the same time as `make tuppr-k8s` or `make tuppr-talos`.** `bootstrap-k8s` rolls/replaces CAPI nodes while Tuppr upgrades nodes in place; a node being upgraded can be deleted mid-job, causing the Tuppr upgrade job to hit its backoff limit and stay `Failed`. Run one, wait until it completes, then run the other. The scripts detect this: `tuppr-k8s`/`tuppr-talos` refuse while a CAPI rollout is active, `bootstrap-k8s` refuses while a Tuppr upgrade is active, and a previously `Failed` upgrade CR is recreated on the next `make tuppr-k8s`/`tuppr-talos`.
+Talos upgrades use the same split: `make tuppr-talos` upgrades existing nodes;
+rebuild template 9000 with `./scripts/capmox/create-template.sh --version <target> --force`
+so future nodes start with the new Talos version. For new clusters, set the
+Kubernetes/Talos versions in `.env`/manifests.
 
 Requires `kubernetesTalosAPIAccess` (`os:admin`, namespace `system-upgrade`) on
 control-plane machines; new CAPMOX clusters get it automatically. See

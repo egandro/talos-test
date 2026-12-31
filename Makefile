@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status pivot kind-delete download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos bootstrap-k8s
+.PHONY: bootstrap bootstrap-status bootstrap-delete cluster-status pivot download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos bootstrap-k8s
 
 # Full lab stack, in dependency order.
 all:
@@ -33,11 +33,14 @@ bootstrap:
 bootstrap-status:
 	./capmox-bootstrap/scripts/status.sh
 
+bootstrap-delete:
+	./capmox-bootstrap/scripts/kind.sh delete
+
+cluster-status:
+	./capmox-bootstrap/scripts/cluster-status.sh
+
 pivot:
 	./capmox-bootstrap/scripts/pivot.sh
-
-kind-delete:
-	./capmox-bootstrap/scripts/kind.sh delete
 
 download:
 	./scripts/download.sh

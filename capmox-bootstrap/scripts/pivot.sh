@@ -48,4 +48,4 @@ clusterctl_cmd describe cluster "$CAPMOX_CLUSTER_NAME" -n "$CAPMOX_NAMESPACE" \
   --kubeconfig "$TARGET_KUBECONFIG"
 
 log "pivot complete"
-log "verify the output above, then remove the temporary kind cluster: $script_dir/kind.sh delete"
+log "verify the output above, then remove the temporary kind cluster: make bootstrap-delete"

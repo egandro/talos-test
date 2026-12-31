@@ -14,8 +14,8 @@ require_cmd python3
 ensure_tools
 ensure_state_dir
 
-kind_exists || die "kind cluster $BOOTSTRAP_CLUSTER_NAME does not exist; run bootstrap.sh first"
-[[ -f "$KIND_KUBECONFIG" ]] || die "missing $KIND_KUBECONFIG; run kind.sh create first"
+kind_exists || die "kind cluster $BOOTSTRAP_CLUSTER_NAME does not exist; run 'make bootstrap' first"
+[[ -f "$KIND_KUBECONFIG" ]] || die "missing $KIND_KUBECONFIG; run 'make bootstrap' first"
 
 cluster_exists=false
 if kind_kubectl -n "$CAPMOX_NAMESPACE" get cluster "$CAPMOX_CLUSTER_NAME" >/dev/null 2>&1; then
@@ -45,7 +45,7 @@ if kind_kubectl -n "$CAPMOX_NAMESPACE" get cluster "$CAPMOX_CLUSTER_NAME" >/dev/
           fi
         done
         if ((${#missing[@]} > 0)); then
-          die "cluster $CAPMOX_CLUSTER_NAME has missing Proxmox VMs (${missing[*]}); run 'make destroy', 'make kind-delete', then 'make bootstrap' and retry"
+          die "cluster $CAPMOX_CLUSTER_NAME has missing Proxmox VMs (${missing[*]}); run 'make destroy', 'make bootstrap-delete', then 'make bootstrap' and retry"
         fi
       fi
     fi

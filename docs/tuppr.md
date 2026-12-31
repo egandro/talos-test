@@ -124,16 +124,18 @@ A `KubernetesUpgrade` and a `TalosUpgrade` never run concurrently; whichever
 starts first runs to completion and the other waits in `Pending`.
 
 This upgrades existing nodes only. New nodes take their Kubernetes version from
-the CAPI `MachineDeployment`/`TalosControlPlane` version; set it for future
-nodes with:
+the CAPI `MachineDeployment`/`TalosControlPlane` version; set it for future and
+replacement nodes with:
 
 ```bash
 make bootstrap-k8s VERSION=v1.38.0
 ```
 
-That patches those CAPI objects, so CAPI rolls the affected nodes (new
-Machines are created at the new version). For new clusters, set the bootstrap
-Kubernetes version in `.env`/manifests instead.
+That patches those CAPI objects with `OnDelete` rollout strategy: existing nodes
+are not recreated, while newly created or replacement nodes bootstrap at the new
+version. Run it before `make tuppr-k8s` so nodes created during the upgrade
+already start at the new version. For new clusters, set the bootstrap Kubernetes
+version in `.env`/manifests instead.
 
 ## Uninstall
 
