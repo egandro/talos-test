@@ -6,6 +6,31 @@ Scripts for a CAPMOX-based Talos Kubernetes cluster on the Proxmox test lab.
 
 Copy `env.sample` to `.env` and adjust it.
 
+## Known bugs
+
+### CAPMOX v0.9.2 VM deletion on Proxmox >= 9.2.31
+
+CAPMOX v0.9.2 pins `go-proxmox v0.8.2`. Its `Cluster.CheckID` only treats the
+old Proxmox error `VM <id> already exists` as "VMID in use"; Proxmox 9.2.31+
+returns `guest ID <id> is already in use`, so CAPMOX aborts VM deletion and the
+`ProxmoxMachine` finalizer sticks. Any CAPI rollout or scale-down that deletes
+a VM stalls.
+
+Bootstrap therefore overrides the controller image with a build of CAPMOX
+PR #978 (`go-proxmox v0.12.0`) via `CAPMOX_IMAGE`:
+
+```bash
+CAPMOX_IMAGE=172.16.173.250:5000/cluster-api-provider-proxmox:fix-972
+```
+
+The image is served by the local TLS registry container `capmox-registry` on
+`pve-cluster_vmbr1` (`172.16.173.250:5000`); `kind.sh` and
+`render-manifests.py` configure containerd/Talos TLS trust for it.
+
+Remove the `CAPMOX_IMAGE` override (and the local registry/containerd registry
+TLS configuration) and bump `CAPMOX_VERSION` once CAPMOX ships a release that
+includes the `go-proxmox v0.12.0` fix.
+
 ## Installation via CAPMOX
 
 ```bash
