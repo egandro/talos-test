@@ -15,7 +15,7 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 VALKEY_NAMESPACE="${VALKEY_NAMESPACE:-valkey}"
-VALKEY_CHART_VERSION="${VALKEY_CHART_VERSION:-0.3.18}"
+VALKEY_CHART_VERSION="${VALKEY_CHART_VERSION:-7.0.2}"
 VALKEY_PASSWORD="${VALKEY_PASSWORD:-gitlab-valkey-changeme}"
 WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
 export WORKLOAD_STORAGE_CLASS

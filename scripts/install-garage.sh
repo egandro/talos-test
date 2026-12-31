@@ -21,7 +21,7 @@ if [[ -n "$garage_namespace_override" ]]; then
   GARAGE_NAMESPACE="$garage_namespace_override"
 fi
 GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-garage}"
-GARAGE_CHART_VERSION="${GARAGE_CHART_VERSION:-0.10.7}"
+GARAGE_CHART_VERSION="${GARAGE_CHART_VERSION:-0.10.9}"
 WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
 export WORKLOAD_STORAGE_CLASS
 CLUSTER_DIR="$root_dir/cluster"

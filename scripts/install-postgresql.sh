@@ -15,7 +15,7 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 POSTGRES_NAMESPACE="${POSTGRES_NAMESPACE:-postgresql}"
-POSTGRES_CHART_VERSION="${POSTGRES_CHART_VERSION:-16.7.27}"
+POSTGRES_CHART_VERSION="${POSTGRES_CHART_VERSION:-18.12.34}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-gitlab-postgres-changeme}"
 POSTGRES_ADMIN_PASSWORD="${POSTGRES_ADMIN_PASSWORD:-postgres-admin-changeme}"
 POSTGRES_USER="${POSTGRES_USER:-gitlab}"

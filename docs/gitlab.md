@@ -4,10 +4,10 @@ GitLab CE runs from the GitLab Helm chart with external stateful services:
 
 | Component | Chart / version | Namespace |
 | --- | --- | --- |
-| GitLab CE | `gitlab/gitlab` 10.6.3 / GitLab 19.6.2 | `gitlab` |
-| PostgreSQL | `bitnami/postgresql` 16.7.27 / PostgreSQL 17.6 | `postgresql` |
-| Valkey | `bitnami/valkey` 0.3.18 / Valkey 7.2.6 | `valkey` |
-| Garage (S3) | `garage/garage` 0.10.7 / Garage 2.6.0 | `garage` |
+| GitLab CE | `gitlab/gitlab` 10.7.0 / GitLab 19.7.0 | `gitlab` |
+| PostgreSQL | `bitnami/postgresql` 18.12.34 / PostgreSQL 18.7.0 | `postgresql` |
+| Valkey | `bitnami/valkey` 7.0.2 / Valkey 9.2.2 | `valkey` |
+| Garage (S3) | `garage/garage` 0.10.9 / Garage 2.6.0 | `garage` |
 
 All GitLab and registry HTTP(S) traffic goes through the existing
 ingress-nginx at `172.16.173.222`. GitLab Shell shares that same MetalLB address

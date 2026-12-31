@@ -18,7 +18,7 @@ This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
 - labels nodes with `topology.kubernetes.io/region=lab` (and, on CAPMOX
   clusters, `topology.kubernetes.io/zone=<proxmox-node>`)
 - creates the `csi-proxmox` namespace with privileged PodSecurity
-- installs the pinned Helm chart (`PROXMOX_CSI_VERSION`, default `0.5.17`)
+- installs the pinned Helm chart (`PROXMOX_CSI_VERSION`, default `0.5.19`)
 - creates the `pve-storage` StorageClass with:
   - `storage: shared`
   - `fstype: ext4`
