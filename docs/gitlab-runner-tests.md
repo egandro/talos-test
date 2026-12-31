@@ -1,16 +1,11 @@
-# GitLab Runner test flavors (fastlane, airgap)
+# GitLab Runner test flavor (airgap)
 
-Two extra GitLab runners are for CI/k8s workload tests.
+The `airgap` runner is for CI/k8s workload tests without internet access. It
+runs on the existing worker nodes; isolation comes from Kubernetes
+NetworkPolicies in the `gitlab-runner-airgap` namespace.
 
-`fastlane` uses its own CAPMOX/CAPI `MachineDeployment` worker nodes created by
-`scripts/nodegroup.sh`.
-
-`airgap` uses the existing worker nodes; its isolation comes from Kubernetes
-NetworkPolicies in the `gitlab-runner-airgap` namespace, not a dedicated node.
-
-| Group | Nodes | Runner |
+| Runner | Nodes | Notes |
 | --- | --- | --- |
-| `fastlane` | dedicated nodes labeled `runner=true fastlane=true`, tainted `fastlane=true:NoSchedule` | tag `fastlane` |
 | `airgap` | existing workers | tag `airgap`, no internet |
 
 ## Install / manage
@@ -18,31 +13,8 @@ NetworkPolicies in the `gitlab-runner-airgap` namespace, not a dedicated node.
 Part of `make all`, or by hand:
 
 ```bash
-make fastlane-create                  # create nodes, join, label, taint (COUNT=3 to scale)
-make fastlane-status
-make fastlane-drop FORCE=1 YES=1      # delete the whole group
-make fastlane-taint                   # re-apply labels and taint
-make gitlab-runner-fastlane           # the runner for this group
-
-make gitlab-runner-airgap             # airgap runner on existing workers
-
-make nodegroup-create GROUP=<group> [COUNT=N]
-make nodegroup-drop GROUP=<group> [FORCE=1] [YES=1]
-make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=<group>
+make gitlab-runner-airgap
 ```
-
-`fastlane` is configured by `TALOS_FASTLANE_*` in `env.sample` / `.env`
-(count, cores, memory, disk, `VM_ID_BASE`/`VM_ID_END`, `LABELS`, `TAINTS`).
-`nodegroup.sh` copies the cluster's worker `ProxmoxMachineTemplate` and
-`TalosConfigTemplate` into group-specific resources (`<cluster>-<group>`),
-creates a `MachineDeployment` with the group sizing and VMID range, waits for
-the nodes and applies labels/taints. `drop` deletes the whole group (the CAPI
-Machines/VMs, templates and nodes).
-
-## fastlane
-
-Jobs tagged `fastlane` only schedule on the fastlane nodes; dedicated nodes so
-they do not share capacity with normal workloads.
 
 ## airgap
 
@@ -72,5 +44,5 @@ cluster created earlier, patch control planes with `KubeFlannelCNIConfig`
 Test it from a job: `git clone` of a GitLab project works, `curl https://example.com`
 fails.
 
-Jobs opt in with `tags: [fastlane]` or `tags: [airgap]`. No runner takes
-untagged jobs, including default (`tags: [default]`).
+Jobs opt in with `tags: [airgap]`. No runner takes untagged jobs, including
+default (`tags: [default]`).

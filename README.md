@@ -229,7 +229,6 @@ make gitlab-runner            # default GitLab Runner (tag: default)
 make gitlab-runner-monitoring # GitLab Runner Grafana dashboard
 make gitlab-runner-queue-monitoring # pending/tagged CI job exporter + dashboards
 make gitlab-runner-airgap     # airgap runner + NetworkPolicy (existing workers)
-make gitlab-runner-fastlane   # fastlane runner + dedicated CAPI node group
 ```
 
 See the sections below for details on each component.
@@ -431,8 +430,7 @@ OpenSSL commands, monitoring and resource notes.
 `config/grafana-dashboards/gitlab.json`.
 
 See [`docs/gitlab-runner-tests.md`](docs/gitlab-runner-tests.md) for the
-`fastlane` (dedicated CAPMOX node group) and `airgap` (existing workers with
-NetworkPolicy) GitLab Runner test flavors.
+`airgap` GitLab Runner test flavor on existing workers with NetworkPolicy.
 
 ## Artifact Keeper
 

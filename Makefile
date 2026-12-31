@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status bootstrap-delete cluster-status pivot download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
+.PHONY: bootstrap bootstrap-status bootstrap-delete cluster-status pivot download download-url create-template stop destroy destroy-template template-status token pve-token cephfs-token lab-hosts gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
 
 # Full lab stack, in dependency order.
 all:
@@ -23,7 +23,7 @@ all:
 	$(MAKE) gitlab-runner
 	$(MAKE) gitlab-runner-monitoring
 	$(MAKE) gitlab-runner-queue-monitoring
-	$(MAKE) gitlab-runner-fastlane
+	$(MAKE)
 	$(MAKE) gitlab-runner-airgap
 
 # CAPMOX bootstrap cluster (temporary kind cluster + clusterctl pivot).
@@ -248,41 +248,6 @@ cluster-use-ak-registry-remove:
 # registry, its read-only pull credentials, and configures the nodes to use it.
 cluster-use-gitlab-registry:
 	./scripts/cluster-use-gitlab-registry.sh
-
-# --- Node groups: extra CAPMOX/CAPI worker nodes for CI tests ----------------
-# Groups are defined by TALOS_<GROUP>_* in env.sample / .env.
-#   make nodegroup-create GROUP=fastlane [COUNT=3]
-#   make nodegroup-drop   GROUP=fastlane
-#   make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=fastlane
-# fastlane-* below are shortcuts for the fastlane group.
-
-nodegroup-create:
-	./scripts/nodegroup.sh $(GROUP) create $(COUNT)
-
-nodegroup-drop:
-	./scripts/nodegroup.sh $(GROUP) drop $(if $(FORCE),--force) $(if $(YES),--yes)
-
-nodegroup-status:
-	./scripts/nodegroup.sh $(GROUP) status
-
-nodegroup-taint:
-	./scripts/nodegroup.sh $(GROUP) taint
-
-nodegroup-prune:
-	./scripts/nodegroup.sh $(GROUP) prune
-
-NODEGROUPS := fastlane
-define NODEGROUP_SHORTCUTS
-.PHONY: $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune
-$(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
-	@$$(MAKE) --no-print-directory nodegroup-$$(subst $(1)-,,$$@) GROUP=$(1)
-endef
-$(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
-
-# GitLab Runner test flavors: fastlane (dedicated nodes) and airgap (NetworkPolicy).
-# Part of "all"; fastlane creates its node group if it does not exist yet.
-gitlab-runner-fastlane:
-	./scripts/install-gitlab-runner.sh fastlane
 
 # Airgap runner: jobs tagged "airgap" run in their own namespace on the existing
 # workers, with NetworkPolicies limiting job pods to the lab's GitLab and registry.

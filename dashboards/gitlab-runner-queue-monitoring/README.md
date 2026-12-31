@@ -6,7 +6,7 @@ set, and flags jobs whose tags **no runner supports**.
 ## Why
 
 This lab has no catch-all runners: every runner is registered with
-`run_untagged=false` and its own tag (`default`, `fastlane`, `airgap`). A job
+`run_untagged=false` and its own tag (`default`, `airgap`). A job
 with a missing or unknown tag is never picked up. GitLab leaves it `pending`
 ("stuck") until the project job timeout, then fails it. Nothing in GitLab's
 own metrics says *which tag* was asked for, so this adds that.

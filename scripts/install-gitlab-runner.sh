@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Install a GitLab Runner and expose its metrics to Prometheus.
 #
-#   install-gitlab-runner.sh [default|fastlane|airgap] [--uninstall]
+#   install-gitlab-runner.sh [default|airgap] [--uninstall]
 #
 # No runner runs untagged jobs (RUN_UNTAGGED=false); every job needs the runner's tag.
-# "fastlane" is a second runner that only takes jobs tagged "fastlane" and
-# only schedules them on the fastlane nodes (see scripts/nodegroup.sh).
 # "airgap" is a runner for jobs tagged "airgap" on the existing worker nodes, in its
 # own namespace, where NetworkPolicy limits job pods to the lab's GitLab and registry.
 set -Eeuo pipefail
@@ -14,7 +12,7 @@ FLAVOR=default
 UNINSTALL=0
 for arg in "$@"; do
   case "$arg" in
-    default|fastlane|airgap) FLAVOR="$arg" ;;
+    default|airgap) FLAVOR="$arg" ;;
     --uninstall) UNINSTALL=1 ;;
     *) printf 'error: unknown argument: %s\n' "$arg" >&2; exit 1 ;;
   esac
@@ -44,37 +42,6 @@ GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
 NGINX_IP="${NGINX_IP:-172.16.173.222}"
 STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
 
-# node_selector / node_tolerations for a node group, from the same settings
-# scripts/nodegroup.sh uses to label and taint the nodes.
-node_group_scheduling() { # group
-  local g="$1" up="${1^^}" labels_var taints_var labels taints kv t pad='        '
-  labels_var="TALOS_${up}_LABELS"
-  taints_var="TALOS_${up}_TAINTS"
-  labels="${!labels_var:-runner=true $g=true}"
-  taints="${!taints_var:-$g=true:NoSchedule}"
-  RUNNER_NODE_SELECTOR="[runners.kubernetes.node_selector]"
-  for kv in $labels; do
-    RUNNER_NODE_SELECTOR+=$'\n'"${pad}  \"${kv%%=*}\" = \"${kv#*=}\""
-  done
-  RUNNER_NODE_TOLERATIONS="[runners.kubernetes.node_tolerations]"
-  for t in $taints; do
-    RUNNER_NODE_TOLERATIONS+=$'\n'"${pad}  \"${t%:*}\" = \"${t##*:}\""
-  done
-  # The runner manager pod itself is pinned to the group's nodes too.
-  RUNNER_NODE_LABEL_SELECTOR=""
-  RUNNER_MANAGER_SCHEDULING="nodeSelector:"
-  for kv in $labels; do
-    RUNNER_NODE_LABEL_SELECTOR+="${RUNNER_NODE_LABEL_SELECTOR:+,}${kv}"
-    RUNNER_MANAGER_SCHEDULING+=$'\n'"  \"${kv%%=*}\": \"${kv#*=}\""
-  done
-  RUNNER_MANAGER_SCHEDULING+=$'\n'"tolerations:"
-  for t in $taints; do
-    local tkv="${t%:*}"
-    RUNNER_MANAGER_SCHEDULING+=$'\n'"  - key: \"${tkv%%=*}\""$'\n'"    operator: \"Equal\""$'\n'"    value: \"${tkv#*=}\""$'\n'"    effect: \"${t##*:}\""
-  done
-  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
-}
-
 # run_untagged is false for the default runner too, on purpose: we do NOT want
 # it to pick up jobs without tags. Jobs must opt in with tags: [<runner tag>],
 # so an untagged job stays pending instead of silently running here. Set to
@@ -82,17 +49,6 @@ node_group_scheduling() { # group
 # --uninstall, then install; the setting is applied at registration only).
 RUN_UNTAGGED=false
 VALUES_TEMPLATE="gitlab-runner-default-values.yaml.tmpl"
-if [[ "$FLAVOR" == fastlane ]]; then
-  RUNNER_RELEASE="${GITLAB_RUNNER_FASTLANE_RELEASE:-gitlab-runner-fastlane}"
-  RUNNER_CONCURRENCY="${GITLAB_RUNNER_FASTLANE_CONCURRENCY:-$RUNNER_CONCURRENCY}"
-  RUNNER_TOKEN_SECRET="${GITLAB_RUNNER_FASTLANE_TOKEN_SECRET:-gitlab-runner-fastlane-token}"
-  RUNNER_DESCRIPTION="${GITLAB_RUNNER_FASTLANE_DESCRIPTION:-fastlane}"
-  RUNNER_TAG="${GITLAB_RUNNER_FASTLANE_TAG:-fastlane}"
-  VALUES_TEMPLATE="gitlab-runner-fastlane-values.yaml.tmpl"
-
-  node_group_scheduling fastlane
-fi
-
 if [[ "$FLAVOR" == airgap ]]; then
   RUNNER_NAMESPACE="${GITLAB_RUNNER_AIRGAP_NAMESPACE:-gitlab-runner-airgap}"
   RUNNER_RELEASE="${GITLAB_RUNNER_AIRGAP_RELEASE:-gitlab-runner-airgap}"
@@ -135,29 +91,6 @@ done
 
 [[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
-
-# The fastlane runner needs its dedicated nodes: create them if there are none
-# (idempotent), then require at least one Ready. Set
-# GITLAB_RUNNER_AUTO_NODES=false to only check and fail instead of creating.
-ready_group_nodes() {
-  kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" --no-headers 2>/dev/null |
-    awk '$2 == "Ready" {n++} END {print n+0}'
-}
-if ((!UNINSTALL)) && [[ "$FLAVOR" == fastlane ]]; then
-  if (($(ready_group_nodes) == 0)); then
-    if [[ "${GITLAB_RUNNER_AUTO_NODES:-true}" == "true" ]]; then
-      log "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); creating them"
-      "$script_dir/nodegroup.sh" "$FLAVOR" create
-    fi
-    for _ in $(seq 1 60); do
-      (($(ready_group_nodes) > 0)) && break
-      sleep 5
-    done
-    (($(ready_group_nodes) > 0)) ||
-      die "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); run 'make $FLAVOR-create' first"
-  fi
-  log "$FLAVOR nodes: $(kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" -o name | tr '\n' ' ')"
-fi
 
 if ((UNINSTALL)); then
   log "uninstalling $RUNNER_RELEASE"
