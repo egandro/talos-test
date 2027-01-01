@@ -17,7 +17,7 @@ NAMESPACE="${CAPMOX_NAMESPACE:-capi}"
 CNPG_NAMESPACE="${CNPG_NAMESPACE:-cnpg}"
 CNPG_SYSTEM_NAMESPACE="${CNPG_SYSTEM_NAMESPACE:-cnpg-system}"
 CNPG_CHART_VERSION="${CNPG_CHART_VERSION:-0.30.0}"
-CNPG_CLUSTER_NAME="${CNPG_CLUSTER_NAME:-gitlab-pg}"
+CNPG_CLUSTER_NAME="${CNPG_CLUSTER_NAME:-cnpg}"
 CNPG_INSTANCES_PER_PVE="${CNPG_INSTANCES_PER_PVE:-1}"
 CNPG_PVES="${CNPG_PVES:-pve1 pve2 pve3}"
 CNPG_NODE_CORES="${CNPG_NODE_CORES:-2}"
@@ -130,6 +130,9 @@ ${MATCH_TAGS_YAML}        matchPolicy: exact
       numCores: ${CNPG_NODE_CORES}
       memoryMiB: ${CNPG_NODE_MEMORY_MB}
       pool: ${CAPMOX_CAPI_POOL}
+      tags:
+        - cnpg
+        - ${pve}
       storage: ${TEMPLATE_STORAGE}
       disks:
         bootVolume:
