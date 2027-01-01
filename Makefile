@@ -119,6 +119,15 @@ tuppr-k8s:
 set-capi-k8s-version:
 	./scripts/update-cluster.sh --capi-k8s-version "$(CAPI_KUBERNETES_VERSION)"
 
+pve-talos-drain:
+	./scripts/pve-talos-drain.sh "$(NODE)"
+
+pve-talos-undrain:
+	./scripts/pve-talos-undrain.sh "$(NODE)"
+
+pve-talos-status:
+	./scripts/pve-talos-status.sh "$(NODE)"
+
 tuppr-talos:
 	./scripts/update-cluster.sh --talos
 

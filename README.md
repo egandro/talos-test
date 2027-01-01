@@ -164,6 +164,26 @@ itself. Notes:
   address, which the nodes cannot resolve either. `registry.storage.redirect.disable: true` in
   `config/gitlab-values.yaml.tmpl` makes the registry stream the layers itself.
 
+## PVE node maintenance
+
+To reboot or upgrade a Proxmox node (for example `pve3`) safely:
+
+```bash
+make pve-talos-drain NODE=pve3    # exclude from CAPMOX, drain workers, shut down Talos nodes
+# check maintenance status:
+make pve-talos-status NODE=pve3   # allowedNodes, PVE reachability, nodes Ready/cordoned
+# reboot/upgrade the PVE node
+make pve-talos-undrain NODE=pve3  # wait for nodes Ready, uncordon, restore CAPMOX allowedNodes
+```
+
+`pve-talos-drain` patches the CAPMOX `ProxmoxCluster` `allowedNodes` to exclude the
+node, drains non-control-plane Talos workers, and gracefully shuts down the
+Talos nodes on it. `pve-talos-undrain` waits for the Proxmox node and its Talos
+nodes to return, uncordons workers, and re-adds the node to `allowedNodes`.
+Other control-plane/worker nodes and CephFS volumes keep running; local-zfs
+VM disks/PVCs on the maintained node are unavailable until it returns. Do not
+delete the CAPI `Machine`/`ProxmoxMachine`s just to reboot the node.
+
 ## Cluster upgrades (tuppr)
 
 ```bash
