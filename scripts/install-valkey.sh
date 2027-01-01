@@ -37,7 +37,7 @@ export KUBECONFIG="$KUBECONFIG_FILE"
 if [[ "${1:-}" == "--uninstall" ]]; then
   log "uninstalling Valkey from namespace $VALKEY_NAMESPACE"
   helm uninstall valkey -n "$VALKEY_NAMESPACE" 2>/dev/null || true
-  kubectl -n "$VALKEY_NAMESPACE" delete pvc/data-valkey-master-0 --ignore-not-found=true >/dev/null
+  kubectl -n "$VALKEY_NAMESPACE" delete pvc/data-valkey-primary-0 pvc/valkey-data-valkey-primary-0 --ignore-not-found=true >/dev/null
   kubectl -n "$VALKEY_NAMESPACE" delete secret/valkey-auth --ignore-not-found=true >/dev/null
   cat <<EOF
 
@@ -76,7 +76,7 @@ cat <<EOF
 
 Valkey is ready.
 
-  Internal: valkey-master.${VALKEY_NAMESPACE}.svc.cluster.local:6379
+  Internal: valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local:6379
   External: valkey.lab.home.arpa:6379
   Secret:   ${VALKEY_NAMESPACE}/valkey-auth (key: valkey-password)
 

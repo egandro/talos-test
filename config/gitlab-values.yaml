@@ -2,7 +2,7 @@
 #
 # External dependencies installed by the other scripts:
 #   postgresql.postgresql.svc.cluster.local (PostgreSQL 17)
-#   valkey-master.valkey.svc.cluster.local (Valkey 7.2)
+#   valkey-primary.valkey.svc.cluster.local (Valkey 7.2)
 #   garage.garage.svc.cluster.local:3900 (Garage S3)
 #
 # All HTTP(S) traffic goes through ingress-nginx at NGINX_IP. SSH
@@ -71,7 +71,7 @@ global:
       useSecret: true
 
   redis:
-    host: valkey-master.valkey.svc.cluster.local
+    host: valkey-primary.valkey.svc.cluster.local
     port: 6379
     auth:
       enabled: true

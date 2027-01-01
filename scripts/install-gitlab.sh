@@ -238,7 +238,7 @@ helm upgrade --install gitlab gitlab/gitlab \
   --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --set global.registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --set global.psql.host="postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local" \
-  --set global.redis.host="valkey-master.${VALKEY_NAMESPACE}.svc.cluster.local" \
+  --set global.redis.host="valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local" \
   --set gitlab.gitaly.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --timeout 40m
 
@@ -346,7 +346,7 @@ GitLab CE is ready.
 External services:
 
   PostgreSQL: postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local:5432
-  Valkey:     valkey-master.${VALKEY_NAMESPACE}.svc.cluster.local:6379
+  Valkey:     valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local:6379
   Garage:     http://garage.${GARAGE_NAMESPACE}.svc.cluster.local:3900
 
 The hostnames already resolve to ${NGINX_IP} on vmbr1:
