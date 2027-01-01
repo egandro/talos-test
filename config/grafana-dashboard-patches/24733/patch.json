@@ -1,0 +1,249 @@
+{
+  "description": "Valkey dashboard for ConfigMap provisioning: ${DS_PROMETHEUS} is replaced by download-grafana-dashboard.sh --datasource-uid prometheus; strip the Grafana.com import inputs/metadata and translate the Chinese dashboard title, panel titles/captions and variable labels to English.",
+  "source": "https://grafana.com/grafana/dashboards/24733-valkey/",
+  "operations": [
+    {
+      "type": "remove-key",
+      "key": "__inputs"
+    },
+    {
+      "type": "remove-key",
+      "key": "__requires"
+    },
+    {
+      "type": "replace-string",
+      "from": "ValKey 监控总览",
+      "to": "Valkey Overview"
+    },
+    {
+      "type": "replace-string",
+      "from": "每秒操作数 [1分钟]",
+      "to": "Operations/sec [1m]"
+    },
+    {
+      "type": "replace-string",
+      "from": "阻塞与拒绝的客户端",
+      "to": "Blocked and Rejected Clients"
+    },
+    {
+      "type": "replace-string",
+      "from": "磁盘每秒读写次数",
+      "to": "Disk I/O Operations/sec"
+    },
+    {
+      "type": "replace-string",
+      "from": "Lua引擎内存",
+      "to": "Lua Engine Memory"
+    },
+    {
+      "type": "replace-string",
+      "from": "已连接客户端数",
+      "to": "Connected Clients"
+    },
+    {
+      "type": "replace-string",
+      "from": "CPU 使用率",
+      "to": "CPU Usage"
+    },
+    {
+      "type": "replace-string",
+      "from": "过期/驱逐键数",
+      "to": "Expired/Evicted Keys"
+    },
+    {
+      "type": "replace-string",
+      "from": "最大并发连接数",
+      "to": "Max Clients"
+    },
+    {
+      "type": "replace-string",
+      "from": "被拒绝的连接数",
+      "to": "Rejected Connections"
+    },
+    {
+      "type": "replace-string",
+      "from": "慢查询日志增量",
+      "to": "Slow Log Delta"
+    },
+    {
+      "type": "replace-string",
+      "from": "RSS 内存",
+      "to": "RSS Memory"
+    },
+    {
+      "type": "replace-string",
+      "from": "Key 总数",
+      "to": "Total Keys"
+    },
+    {
+      "type": "replace-string",
+      "from": "内存淘汰策略",
+      "to": "Eviction Policy"
+    },
+    {
+      "type": "replace-string",
+      "from": "平均生存时间",
+      "to": "Average TTL"
+    },
+    {
+      "type": "replace-string",
+      "from": "连接数使用率",
+      "to": "Connection Utilization"
+    },
+    {
+      "type": "replace-string",
+      "from": "阻塞客户端数",
+      "to": "Blocked Clients"
+    },
+    {
+      "type": "replace-string",
+      "from": "数据集内存",
+      "to": "Dataset Memory"
+    },
+    {
+      "type": "replace-string",
+      "from": "未命中次数",
+      "to": "Misses"
+    },
+    {
+      "type": "replace-string",
+      "from": "网络吞吐量",
+      "to": "Network Throughput"
+    },
+    {
+      "type": "replace-string",
+      "from": "每秒连接数",
+      "to": "Connections/sec"
+    },
+    {
+      "type": "replace-string",
+      "from": "数据库键数",
+      "to": "Database Keys"
+    },
+    {
+      "type": "replace-string",
+      "from": "网络流量",
+      "to": "Network Traffic"
+    },
+    {
+      "type": "replace-string",
+      "from": "已用内存",
+      "to": "Used Memory"
+    },
+    {
+      "type": "replace-string",
+      "from": "使用峰值",
+      "to": "Peak Used"
+    },
+    {
+      "type": "replace-string",
+      "from": "内存开销",
+      "to": "Memory Overhead"
+    },
+    {
+      "type": "replace-string",
+      "from": "内存使用",
+      "to": "Memory Usage"
+    },
+    {
+      "type": "replace-string",
+      "from": "运行时长",
+      "to": "Uptime"
+    },
+    {
+      "type": "replace-string",
+      "from": "过期键数",
+      "to": "Keys with Expiry"
+    },
+    {
+      "type": "replace-string",
+      "from": "驱逐键数",
+      "to": "Evicted Keys"
+    },
+    {
+      "type": "replace-string",
+      "from": "命中次数",
+      "to": "Hits"
+    },
+    {
+      "type": "replace-string",
+      "from": "响应时间",
+      "to": "Response Time"
+    },
+    {
+      "type": "replace-string",
+      "from": "入流量",
+      "to": "Inbound Traffic"
+    },
+    {
+      "type": "replace-string",
+      "from": "出流量",
+      "to": "Outbound Traffic"
+    },
+    {
+      "type": "replace-string",
+      "from": "命中率",
+      "to": "Hit Rate"
+    },
+    {
+      "type": "replace-string",
+      "from": "接收",
+      "to": "Received"
+    },
+    {
+      "type": "replace-string",
+      "from": "发送",
+      "to": "Sent"
+    },
+    {
+      "type": "replace-string",
+      "from": "角色",
+      "to": "Role"
+    },
+    {
+      "type": "replace-string",
+      "from": "版本",
+      "to": "Version"
+    },
+    {
+      "type": "replace-string",
+      "from": "状态",
+      "to": "Status"
+    },
+    {
+      "type": "replace-string",
+      "from": "系统",
+      "to": "System"
+    },
+    {
+      "type": "replace-string",
+      "from": "用户",
+      "to": "User"
+    },
+    {
+      "type": "replace-string",
+      "from": "过期",
+      "to": "Expired"
+    },
+    {
+      "type": "replace-string",
+      "from": "驱逐",
+      "to": "Evicted"
+    },
+    {
+      "type": "replace-string",
+      "from": "命中",
+      "to": "Hits"
+    },
+    {
+      "type": "replace-string",
+      "from": "集群",
+      "to": "Cluster"
+    },
+    {
+      "type": "replace-string",
+      "from": "实例",
+      "to": "Instance"
+    }
+  ]
+}
