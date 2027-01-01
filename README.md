@@ -249,6 +249,13 @@ make nginx-demo    # deploy a demo site with a step-ca cert
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
 make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
 make metrics-server # install metrics-server for kubectl top / HPA
+```
+
+See the sections below for details on each component.
+
+## Gitlab Payloads
+
+```bash
 make postgresql    # external PostgreSQL for GitLab
 make valkey        # external Valkey for GitLab
 make garage        # external Garage S3 storage for GitLab
@@ -261,8 +268,6 @@ make gitlab-runner-monitoring # GitLab Runner Grafana dashboard
 make gitlab-runner-queue-monitoring # pending/tagged CI job exporter + dashboards
 make gitlab-runner-airgap     # airgap runner + NetworkPolicy (existing workers)
 ```
-
-See the sections below for details on each component.
 
 ## TLS
 
@@ -462,6 +467,38 @@ OpenSSL commands, monitoring and resource notes.
 
 See [`docs/gitlab-runner-tests.md`](docs/gitlab-runner-tests.md) for the
 `airgap` GitLab Runner test flavor on existing workers with NetworkPolicy.
+
+### GitLab uninstall
+
+```bash
+export KUBECONFIG="$PWD/cluster/kubeconfig"
+
+# Runners first (deregisters them from GitLab while GitLab is still up)
+./scripts/install-gitlab-runner.sh default --uninstall
+./scripts/install-gitlab-runner.sh airgap --uninstall
+make gitlab-runner-queue-monitoring-remove
+./scripts/install-gitlab-runner-monitoring.sh --uninstall
+
+# GitLab and its registry/monitoring bits
+./scripts/install-gitlab-monitoring.sh --uninstall
+./scripts/install-gitlab-registry-auth.sh --uninstall
+./scripts/install-gitlab.sh --uninstall
+make glab-logout
+
+# Leftover runner namespaces (install-gitlab.sh removes "gitlab")
+kubectl delete namespace gitlab-runner gitlab-runner-airgap --ignore-not-found
+
+# Optional: GitLab-only dependencies
+./scripts/install-valkey.sh --uninstall
+./scripts/install-postgresql.sh --uninstall
+./scripts/install-garage.sh --uninstall
+kubectl delete namespace valkey postgresql --ignore-not-found
+```
+
+`install-gitlab.sh --uninstall` deletes the `gitlab` namespace including its
+PVCs; PostgreSQL, Valkey, Garage and the monitoring stack are only removed if
+you run the optional steps. Registry auth/CA patches written to the Talos nodes
+by `cluster-use-gitlab-registry` are not reverted automatically.
 
 ## Artifact Keeper
 
