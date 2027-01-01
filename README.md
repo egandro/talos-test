@@ -335,7 +335,7 @@ Proxmox cluster dashboard.
 token from `GARAGE_METRICS_TOKEN` or
 `../proxmox-docker-testing/storage/garage/secrets.env`) via ScrapeConfig
 `monitoring/garage`, and provisions the official **Garage** Grafana dashboard
-(v2.1.0, downloaded and patched). Remove it with
+(v2.6.0, downloaded and patched). Remove it with
 `make garage-cluster-monitoring-remove`.
 
 Talos runs the control plane components on localhost, so the

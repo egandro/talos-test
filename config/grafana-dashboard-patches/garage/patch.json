@@ -1,7 +1,12 @@
 {
-  "description": "Garage official dashboard (v2.1.0) for ConfigMap provisioning: replace the Grafana.com datasource placeholder and strip the import inputs/metadata.",
-  "source": "https://raw.githubusercontent.com/deuxfleurs-org/garage/v2.1.0/script/telemetry/grafana-garage-dashboard-prometheus.json",
+  "description": "Garage official dashboard (v2.6.0) for ConfigMap provisioning: replace the Grafana datasource placeholder and strip the import inputs/metadata.",
+  "source": "https://raw.githubusercontent.com/deuxfleurs-org/garage/v2.6.0/script/telemetry/grafana-garage-dashboard-prometheus.json",
   "operations": [
+    {
+      "type": "replace-string",
+      "from": "${datasource}",
+      "to": "prometheus"
+    },
     {
       "type": "replace-string",
       "from": "${DS_DS_PROMETHEUS}",
