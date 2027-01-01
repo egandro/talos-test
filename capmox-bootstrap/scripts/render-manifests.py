@@ -31,6 +31,13 @@ if not allowed_nodes:
 allowed_nodes_yaml = "\n".join("    - " + node for node in allowed_nodes)
 
 try:
+    memory_adjustment = int(e("CAPMOX_MEMORY_ADJUSTMENT", "0"))
+except ValueError as exc:
+    raise SystemExit(f"invalid CAPMOX_MEMORY_ADJUSTMENT: {exc}") from exc
+if memory_adjustment < 0:
+    raise SystemExit(f"CAPMOX_MEMORY_ADJUSTMENT must be >= 0, got {memory_adjustment}")
+
+try:
     vmid_start = int(e("CAPMOX_VMID_START", "30000"))
     vmid_end = int(e("CAPMOX_VMID_END", "30099"))
 except ValueError as exc:
@@ -153,6 +160,7 @@ replacements = {
     "@@NAMESPACE@@": e("CAPMOX_NAMESPACE"),
     "@@VIP@@": e("CAPMOX_VIP"),
     "@@ALLOWED_NODES@@": allowed_nodes_yaml,
+    "@@MEMORY_ADJUSTMENT@@": str(memory_adjustment),
     "@@KUBERNETES_VERSION@@": e("CAPMOX_KUBERNETES_VERSION"),
     "@@TALOS_VERSION@@": e("CAPMOX_TALOS_VERSION"),
     "@@CONTROL_COUNT@@": e("CAPMOX_CONTROL_COUNT"),

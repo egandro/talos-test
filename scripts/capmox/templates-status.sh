@@ -27,7 +27,7 @@ for idx in "${!nodes[@]}"; do
   q_vmid="$(printf '%q' "$vmid")"
   if pve_node_ssh "$node" "qm config $q_vmid >/dev/null 2>&1"; then
     log "template VM $vmid for cluster $CLUSTER_NAME on $node (storage $TEMPLATE_STORAGE)"
-    pve_node_ssh "$node" "qm config $q_vmid" | grep -E '^(name|description|template|scsihw|scsi0|memory|cores|agent|tags|pool):' || true
+    pve_node_ssh "$node" "qm config $q_vmid" | grep -E '^(name|description|template|scsihw|scsi0|memory|cores|cpulimit|cpu|agent|tags|pool):' || true
   else
     log "no template VM $vmid on $node (expected for cluster $CLUSTER_NAME)"
   fi

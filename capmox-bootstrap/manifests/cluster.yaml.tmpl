@@ -53,6 +53,8 @@ spec:
     port: 6443
   allowedNodes:
 @@ALLOWED_NODES@@
+  schedulerHints:
+    memoryAdjustment: @@MEMORY_ADJUSTMENT@@
   ipv4Config:
     addresses:
       - "@@LAB_IP_RANGES@@"

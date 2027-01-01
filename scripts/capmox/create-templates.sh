@@ -15,6 +15,7 @@ TEMPLATE_VMIDS="${TALOS_TEMPLATE_VMIDS:-pve1=9001 pve2=9002 pve3=9003}"
 TEMPLATE_STORAGE="${TALOS_TEMPLATE_STORAGE:-local-zfs}"
 TEMPLATE_CORES="${TALOS_TEMPLATE_CORES:-2}"
 TEMPLATE_MEMORY="${TALOS_TEMPLATE_MEMORY_MB:-2048}"
+TEMPLATE_CPULIMIT="${TALOS_TEMPLATE_CPULIMIT:-0}"
 TEMPLATE_POOL="${TALOS_TEMPLATE_POOL:-templates}"
 TEMPLATE_TAGS="${TALOS_TEMPLATE_TAGS:-capi,talos,template,qemu}"
 TEMPLATE_NAME_BASE="${TALOS_TEMPLATE_NAME:-}"
@@ -85,6 +86,9 @@ for pair in $TEMPLATE_VMIDS; do
 done
 ((${#nodes[@]} > 0)) || die "TALOS_TEMPLATE_VMIDS is empty"
 
+[[ "$TEMPLATE_CPULIMIT" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "invalid TALOS_TEMPLATE_CPULIMIT: $TEMPLATE_CPULIMIT"
+awk -v v="$TEMPLATE_CPULIMIT" 'BEGIN { exit !(v >= 0 && v <= 128) }' || die "TALOS_TEMPLATE_CPULIMIT must be 0-128"
+
 TALOS_VERSION="$(talos_factory_version "$TALOS_VERSION" "$FACTORY_URL")"
 
 if is_true "$QEMU_GUEST_AGENT"; then
@@ -141,7 +145,7 @@ for idx in "${!nodes[@]}"; do
         die "could not destroy existing VM $vmid on $node"
     else
       log "VM $vmid already exists on $node (use --force to replace it)"
-      pve_node_ssh "$node" "qm config $q_vmid" | grep -E '^(name|template|scsihw|scsi0|memory|cores|agent|tags):' || true
+      pve_node_ssh "$node" "qm config $q_vmid" | grep -E '^(name|template|scsihw|scsi0|memory|cores|cpulimit|cpu|agent|tags):' || true
       continue
     fi
   fi
@@ -155,8 +159,10 @@ for idx in "${!nodes[@]}"; do
   pve_node_ssh "$node" "set -eu; mkdir -p $(printf '%q' "$IMAGE_DIR"); rm -f $q_tmp_raw; xz -dc $q_image > $q_tmp_raw" ||
     die "could not decompress $image_path on $node"
 
+  cpulimit_opt=""
+  [[ "$TEMPLATE_CPULIMIT" == "0" ]] || cpulimit_opt="--cpulimit $TEMPLATE_CPULIMIT"
   log "creating VM $vmid ($template_name) on $node"
-  pve_node_ssh "$node" "qm create $q_vmid --name $q_name --description $q_desc --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 1 --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
+  pve_node_ssh "$node" "qm create $q_vmid --name $q_name --description $q_desc --cpu host --cores $TEMPLATE_CORES --memory $TEMPLATE_MEMORY --balloon 0 --onboot 1 $cpulimit_opt --scsihw virtio-scsi-single --ostype l26 --agent enabled=1 --serial0 socket --tags $q_tags" ||
     die "could not create VM $vmid on $node"
 
   log "importing disk into $TEMPLATE_STORAGE on $node"
