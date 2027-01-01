@@ -1,13 +1,12 @@
-# Sourced by create-talos-cluster.sh, cluster-lab-hosts.sh and the registry scripts.
+# Sourced by the registry scripts.
 # The lab names every Talos node must resolve (image pulls use the node's own DNS, which does
 # not know them): GITLAB_HOST, REGISTRY_HOST and AK_HOST -> NGINX_IP, plus what .env adds:
 #   LAB_HOST_ALIASES        replaces the default names for NGINX_IP
 #   LAB_EXTRA_HOST_ALIASES  more names for NGINX_IP, e.g. "ntfy.lab.home.arpa"
 #   LAB_EXTRA_HOST_ENTRIES  entries for other IPs, "IP name [name...]" separated by ";",
 #                           e.g. "172.16.173.50 nas.lab.home.arpa;10.0.0.5 a b"
-# They are written into the machine config when the cluster is CREATED. Services are installed
-# and removed without touching the node config; `make cluster-lab-hosts` is the manual way to
-# add names to a running cluster.
+# Services are installed and removed without touching the node config; `make lab-hosts`
+# adds names to a running cluster.
 
 # JSON: [{"ip": "...", "aliases": ["..."]}, ...]
 lab_hosts_wanted() {
@@ -37,13 +36,8 @@ lab_hosts_check() {
     fi
   done < <(kubectl get nodes -o json | jq -r '.items[].status.addresses[] | select(.type=="InternalIP") | .address')
   if ((rc)); then
-    echo "         Image pulls from these names will fail on those nodes. Add them with 'make cluster-lab-hosts'" >&2
-    echo "         (or set LAB_EXTRA_HOST_* in .env before 'make cluster'); this script does not touch the hosts." >&2
+    echo "         Image pulls from these names will fail on those nodes. Add them with 'make lab-hosts'" >&2
+    echo "         (or set LAB_EXTRA_HOST_* in .env before 'make talos-cluster'); this script does not touch the hosts." >&2
   fi
   return "$rc"
-}
-
-# stdin: lab_hosts_wanted JSON -> YAML machine config patch with machine.network.extraHostEntries
-lab_hosts_patch_yaml() {
-  jq -r '"machine:\n  network:\n    extraHostEntries:", (.[] | "      - ip: \(.ip)\n        aliases:", (.aliases[] | "          - \(.)"))'
 }

@@ -20,19 +20,23 @@ done
 if [[ -n "$garage_namespace_override" ]]; then
   GARAGE_NAMESPACE="$garage_namespace_override"
 fi
-GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-gitlab-deps}"
-GARAGE_CHART_VERSION="${GARAGE_CHART_VERSION:-0.10.7}"
+GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-garage}"
+GARAGE_CHART_VERSION="${GARAGE_CHART_VERSION:-0.10.9}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
+RENDERED_DIR="$CLUSTER_DIR/rendered"
+VALUES_FILE="$RENDERED_DIR/garage-values.yaml"
 
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl openssl; do
+for cmd in helm kubectl envsubst openssl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
@@ -50,8 +54,9 @@ EOF
 fi
 
 [[ $# -eq 0 ]] || die "unknown argument: $1"
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
+
 
 log "installing Garage $GARAGE_CHART_VERSION"
 helm repo add garage https://garagehq.deuxfleurs.fr/_helm --force-update >/dev/null
@@ -70,6 +75,8 @@ helm upgrade --install garage garage/garage \
   --namespace "$GARAGE_NAMESPACE" \
   --version "$GARAGE_CHART_VERSION" \
   --values "$root_dir/config/garage-values.yaml" \
+  --set persistence.meta.storageClass="$WORKLOAD_STORAGE_CLASS" \
+  --set persistence.data.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 10m
 
 for _ in $(seq 1 60); do
@@ -80,7 +87,8 @@ for _ in $(seq 1 60); do
 done
 [[ "$ready" == "true" ]] || die "Garage pod did not become ready"
 
-kubectl apply -f "$root_dir/config/garage-admin-ingress.yaml" >/dev/null
+sed "s/\${GARAGE_NAMESPACE}/${GARAGE_NAMESPACE}/g" \
+  "$root_dir/config/garage-admin-ingress.yaml" | kubectl apply -f - >/dev/null
 
 log "waiting for Garage TLS certificates"
 for cert in garage-s3-tls garage-admin-tls; do

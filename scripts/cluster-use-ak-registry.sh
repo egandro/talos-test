@@ -52,7 +52,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for cmd in kubectl talosctl curl jq base64; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG" && -f "$TALOSCONFIG" ]] || die "missing cluster files; run 'make cluster' first"
+[[ -f "$KUBECONFIG" && -f "$TALOSCONFIG" ]] || die "missing cluster files; run 'make talos-cluster' first"
 kubectl -n "$AK_NAMESPACE" get deployment/artifact-keeper-backend >/dev/null 2>&1 ||
   die "Artifact Keeper is not installed; run 'make artifact-keeper' first"
 

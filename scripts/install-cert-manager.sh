@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Install cert-manager and configure it to use the lab step-ca ACME issuer.
+# Configure cert-manager to use the lab step-ca ACME issuer.
+# clusterctl init normally provides cert-manager; reuse it when present (non-Helm),
+# otherwise install it via Helm.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +19,7 @@ done
 STEPCA_CONTAINER="${STEPCA_CONTAINER:-step-ca}"
 STEPCA_VMBR1_IP="${STEPCA_VMBR1_IP:-172.16.173.16}"
 STEPCA_ACME_DIRECTORY="${STEPCA_ACME_DIRECTORY:-https://${STEPCA_VMBR1_IP}:9000/acme/acme/directory}"
-CERT_MANAGER_VERSION="${CERT_MANAGER_VERSION:-v1.21.3}"
+CERT_MANAGER_VERSION="${CERT_MANAGER_VERSION:-v1.22.0}"
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
 
@@ -28,7 +30,7 @@ for cmd in docker helm kubectl curl jq; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 # Usage: install-cert-manager.sh [--uninstall]
@@ -79,14 +81,30 @@ ${LAB_DOMAIN}:53 {
 
 ensure_lab_dns
 
-log "installing cert-manager $CERT_MANAGER_VERSION"
-helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
-helm repo update jetstack >/dev/null
-helm upgrade --install cert-manager jetstack/cert-manager \
-  --namespace cert-manager --create-namespace \
-  --version "$CERT_MANAGER_VERSION" \
-  --values "$root_dir/config/cert-manager-values.yaml" \
-  --wait --timeout 10m
+if helm -n cert-manager status cert-manager >/dev/null 2>&1; then
+  log "upgrading Helm-managed cert-manager $CERT_MANAGER_VERSION"
+  helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
+  helm repo update jetstack >/dev/null
+  helm upgrade --install cert-manager jetstack/cert-manager \
+    --namespace cert-manager --create-namespace \
+    --version "$CERT_MANAGER_VERSION" \
+    --values "$root_dir/config/cert-manager-values.yaml" \
+    --wait --timeout 10m
+elif kubectl -n cert-manager get deployment cert-manager >/dev/null 2>&1; then
+  log "cert-manager is already installed (not Helm-managed, e.g. by clusterctl); reusing it"
+  kubectl -n cert-manager rollout status deployment/cert-manager --timeout=5m >/dev/null
+  kubectl -n cert-manager rollout status deployment/cert-manager-webhook --timeout=5m >/dev/null
+  kubectl -n cert-manager rollout status deployment/cert-manager-cainjector --timeout=5m >/dev/null
+else
+  log "installing cert-manager $CERT_MANAGER_VERSION"
+  helm repo add jetstack https://charts.jetstack.io --force-update >/dev/null
+  helm repo update jetstack >/dev/null
+  helm upgrade --install cert-manager jetstack/cert-manager \
+    --namespace cert-manager --create-namespace \
+    --version "$CERT_MANAGER_VERSION" \
+    --values "$root_dir/config/cert-manager-values.yaml" \
+    --wait --timeout 10m
+fi
 
 kubectl wait --for=condition=Established \
   crd/clusterissuers.cert-manager.io --timeout=120s >/dev/null

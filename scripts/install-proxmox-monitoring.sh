@@ -61,7 +61,7 @@ shift || true
 
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 remove_resources() {
@@ -184,13 +184,24 @@ fi
 if [[ -z "$token_value" ]] && (( ! rotate_token )); then
   token_value="$current_token"
 fi
-token_created=0
-if [[ -z "$token_value" ]]; then
+
+token_valid() {
+  local url status
+  [[ -n "$token_value" ]] || return 1
+  url="${PROXMOX_URL:-https://${PVE_HOST}:8006}"
+  status="$(curl -sk --max-time 5 -o /dev/null -w '%{http_code}' \
+    -H "Authorization: PVEAPIToken=${PROXMOX_MONITORING_USER}!${PROXMOX_MONITORING_TOKEN_NAME}=${token_value}" \
+    "${url%/}/api2/json/version" 2>/dev/null || true)"
+  [[ "$status" == "200" ]]
+}
+
+if ! token_valid; then
+  if [[ -n "$token_value" && ! $rotate_token ]]; then
+    log "stored PVE monitoring token is stale/invalid; recreating it"
+  fi
   ensure_pve_access
   token_created=1
   token_value="$(create_pve_token)"
-fi
-if (( token_created )); then
   persist_env_token
 fi
 

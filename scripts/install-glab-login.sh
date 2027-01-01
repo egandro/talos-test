@@ -163,7 +163,7 @@ if ((UNINSTALL)); then
   exit 0
 fi
 
-[[ -f "$KUBECONFIG" ]] || die "missing $KUBECONFIG; run 'make cluster' first"
+[[ -f "$KUBECONFIG" ]] || die "missing $KUBECONFIG; run 'make talos-cluster' first"
 kubectl -n gitlab get deployment/gitlab-toolbox >/dev/null 2>&1 || die "GitLab is not installed; run 'make gitlab' first"
 getent hosts "$GITLAB_HOST" >/dev/null 2>&1 ||
   echo "warning: $GITLAB_HOST does not resolve on this machine; add '$NGINX_IP $GITLAB_HOST' to /etc/hosts for glab to work" >&2

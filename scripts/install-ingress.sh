@@ -26,11 +26,11 @@ ROOT_CERT="$RENDERED_DIR/step-ca-roots.pem"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl curl envsubst; do
+for cmd in helm kubectl curl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 if [[ "${1:-}" == "--uninstall" ]]; then
@@ -49,12 +49,11 @@ curl -sk --max-time 10 "${STEPCA_URL}/roots.pem" -o "$ROOT_CERT"
 log "installing ingress-nginx $INGRESS_NGINX_VERSION"
 helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx --force-update >/dev/null
 helm repo update ingress-nginx >/dev/null
-envsubst < "$root_dir/config/ingress-nginx-values.yaml.tmpl" \
-  > "$RENDERED_DIR/ingress-nginx-values.yaml"
+
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
   --namespace ingress-nginx --create-namespace \
   --version "$INGRESS_NGINX_VERSION" \
-  --values "$RENDERED_DIR/ingress-nginx-values.yaml" \
+  --values "$root_dir/config/ingress-nginx-values.yaml" \
   --wait --timeout 10m
 
 if kubectl get crd servicemonitors.monitoring.coreos.com >/dev/null 2>&1; then

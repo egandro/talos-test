@@ -1,6 +1,6 @@
 # GitLab Runner - airgap flavor. Job pods are confined by NetworkPolicy
-# (config/gitlab-runner-airgap-networkpolicy.yaml.tmpl): lab services only,
-# and they run on the airgap node group (make airgap-create).
+# (config/gitlab-runner-airgap-networkpolicy.yaml.tmpl): lab services only.
+# It runs on the existing worker nodes; no dedicated airgap node group is used.
 gitlabUrl: "https://${GITLAB_HOST}/"
 
 concurrent: ${RUNNER_CONCURRENCY}
@@ -32,7 +32,7 @@ resources:
   limits:
     memory: 256Mi
 
-# The runner manager pod runs on the airgap nodes too.
+# The runner manager pod runs on the existing worker nodes.
 ${RUNNER_MANAGER_SCHEDULING}
 
 runners:

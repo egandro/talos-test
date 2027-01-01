@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 # Install a GitLab Runner and expose its metrics to Prometheus.
 #
-#   install-gitlab-runner.sh [default|fastlane|airgap] [--uninstall]
+#   install-gitlab-runner.sh [default|airgap] [--uninstall]
 #
 # No runner runs untagged jobs (RUN_UNTAGGED=false); every job needs the runner's tag.
-# "fastlane" is a second runner that only takes jobs tagged "fastlane" and
-# only schedules them on the fastlane nodes (see scripts/nodegroup.sh).
-# "airgap" is a runner for jobs tagged "airgap" on the airgap nodes, in its own namespace,
-# where NetworkPolicy limits job pods to the lab's GitLab and registry.
+# "airgap" is a runner for jobs tagged "airgap" on the existing worker nodes, in its
+# own namespace, where NetworkPolicy limits job pods to the lab's GitLab and registry.
 set -Eeuo pipefail
 
 FLAVOR=default
 UNINSTALL=0
 for arg in "$@"; do
   case "$arg" in
-    default|fastlane|airgap) FLAVOR="$arg" ;;
+    default|airgap) FLAVOR="$arg" ;;
     --uninstall) UNINSTALL=1 ;;
     *) printf 'error: unknown argument: %s\n' "$arg" >&2; exit 1 ;;
   esac
@@ -34,7 +32,7 @@ done
 
 RUNNER_NAMESPACE="${GITLAB_RUNNER_NAMESPACE:-gitlab-runner}"
 RUNNER_RELEASE="${GITLAB_RUNNER_RELEASE:-gitlab-runner-default}"
-RUNNER_CHART_VERSION="${GITLAB_RUNNER_CHART_VERSION:-0.95.2}"
+RUNNER_CHART_VERSION="${GITLAB_RUNNER_CHART_VERSION:-0.96.0}"
 RUNNER_CONCURRENCY="${GITLAB_RUNNER_CONCURRENCY:-2}"
 RUNNER_TOKEN_SECRET="${GITLAB_RUNNER_TOKEN_SECRET:-gitlab-runner-default-token}"
 RUNNER_CA_SECRET="${GITLAB_RUNNER_CA_SECRET:-gitlab-runner-ca}"
@@ -44,37 +42,6 @@ GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
 NGINX_IP="${NGINX_IP:-172.16.173.222}"
 STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
 
-# node_selector / node_tolerations for a node group, from the same settings
-# scripts/nodegroup.sh uses to label and taint the nodes.
-node_group_scheduling() { # group
-  local g="$1" up="${1^^}" labels_var taints_var labels taints kv t pad='        '
-  labels_var="TALOS_${up}_LABELS"
-  taints_var="TALOS_${up}_TAINTS"
-  labels="${!labels_var:-runner=true $g=true}"
-  taints="${!taints_var:-$g=true:NoSchedule}"
-  RUNNER_NODE_SELECTOR="[runners.kubernetes.node_selector]"
-  for kv in $labels; do
-    RUNNER_NODE_SELECTOR+=$'\n'"${pad}  \"${kv%%=*}\" = \"${kv#*=}\""
-  done
-  RUNNER_NODE_TOLERATIONS="[runners.kubernetes.node_tolerations]"
-  for t in $taints; do
-    RUNNER_NODE_TOLERATIONS+=$'\n'"${pad}  \"${t%:*}\" = \"${t##*:}\""
-  done
-  # The runner manager pod itself is pinned to the group's nodes too.
-  RUNNER_NODE_LABEL_SELECTOR=""
-  RUNNER_MANAGER_SCHEDULING="nodeSelector:"
-  for kv in $labels; do
-    RUNNER_NODE_LABEL_SELECTOR+="${RUNNER_NODE_LABEL_SELECTOR:+,}${kv}"
-    RUNNER_MANAGER_SCHEDULING+=$'\n'"  \"${kv%%=*}\": \"${kv#*=}\""
-  done
-  RUNNER_MANAGER_SCHEDULING+=$'\n'"tolerations:"
-  for t in $taints; do
-    local tkv="${t%:*}"
-    RUNNER_MANAGER_SCHEDULING+=$'\n'"  - key: \"${tkv%%=*}\""$'\n'"    operator: \"Equal\""$'\n'"    value: \"${tkv#*=}\""$'\n'"    effect: \"${t##*:}\""
-  done
-  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
-}
-
 # run_untagged is false for the default runner too, on purpose: we do NOT want
 # it to pick up jobs without tags. Jobs must opt in with tags: [<runner tag>],
 # so an untagged job stays pending instead of silently running here. Set to
@@ -82,17 +49,6 @@ node_group_scheduling() { # group
 # --uninstall, then install; the setting is applied at registration only).
 RUN_UNTAGGED=false
 VALUES_TEMPLATE="gitlab-runner-default-values.yaml.tmpl"
-if [[ "$FLAVOR" == fastlane ]]; then
-  RUNNER_RELEASE="${GITLAB_RUNNER_FASTLANE_RELEASE:-gitlab-runner-fastlane}"
-  RUNNER_CONCURRENCY="${GITLAB_RUNNER_FASTLANE_CONCURRENCY:-$RUNNER_CONCURRENCY}"
-  RUNNER_TOKEN_SECRET="${GITLAB_RUNNER_FASTLANE_TOKEN_SECRET:-gitlab-runner-fastlane-token}"
-  RUNNER_DESCRIPTION="${GITLAB_RUNNER_FASTLANE_DESCRIPTION:-fastlane}"
-  RUNNER_TAG="${GITLAB_RUNNER_FASTLANE_TAG:-fastlane}"
-  VALUES_TEMPLATE="gitlab-runner-fastlane-values.yaml.tmpl"
-
-  node_group_scheduling fastlane
-fi
-
 if [[ "$FLAVOR" == airgap ]]; then
   RUNNER_NAMESPACE="${GITLAB_RUNNER_AIRGAP_NAMESPACE:-gitlab-runner-airgap}"
   RUNNER_RELEASE="${GITLAB_RUNNER_AIRGAP_RELEASE:-gitlab-runner-airgap}"
@@ -101,7 +57,11 @@ if [[ "$FLAVOR" == airgap ]]; then
   RUNNER_DESCRIPTION="${GITLAB_RUNNER_AIRGAP_DESCRIPTION:-airgap}"
   RUNNER_TAG="${GITLAB_RUNNER_AIRGAP_TAG:-airgap}"
   VALUES_TEMPLATE="gitlab-runner-airgap-values.yaml.tmpl"
-  node_group_scheduling airgap
+  # No dedicated airgap nodes: use existing workers and confine pods with NetworkPolicy.
+  RUNNER_NODE_SELECTOR=""
+  RUNNER_NODE_TOLERATIONS=""
+  RUNNER_MANAGER_SCHEDULING=""
+  export RUNNER_NODE_SELECTOR RUNNER_NODE_TOLERATIONS RUNNER_MANAGER_SCHEDULING
 
   # The lab network (for the Kubernetes API) and optional extra destinations
   # for job pods, e.g. a package mirror.
@@ -129,31 +89,8 @@ for cmd in helm kubectl curl jq envsubst; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
-
-# fastlane/airgap runners are useless without their nodes: create them if there
-# are none (idempotent), then require at least one Ready. Set
-# GITLAB_RUNNER_AUTO_NODES=false to only check and fail instead of creating.
-ready_group_nodes() {
-  kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" --no-headers 2>/dev/null |
-    awk '$2 == "Ready" {n++} END {print n+0}'
-}
-if ((!UNINSTALL)) && [[ "$FLAVOR" == fastlane || "$FLAVOR" == airgap ]]; then
-  if (($(ready_group_nodes) == 0)); then
-    if [[ "${GITLAB_RUNNER_AUTO_NODES:-true}" == "true" ]]; then
-      log "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); creating them"
-      "$script_dir/nodegroup.sh" "$FLAVOR" create
-    fi
-    for _ in $(seq 1 60); do
-      (($(ready_group_nodes) > 0)) && break
-      sleep 5
-    done
-    (($(ready_group_nodes) > 0)) ||
-      die "no Ready $FLAVOR nodes (labels: $RUNNER_NODE_LABEL_SELECTOR); run 'make $FLAVOR-create' first"
-  fi
-  log "$FLAVOR nodes: $(kubectl get nodes -l "$RUNNER_NODE_LABEL_SELECTOR" -o name | tr '\n' ' ')"
-fi
 
 if ((UNINSTALL)); then
   log "uninstalling $RUNNER_RELEASE"
@@ -172,11 +109,30 @@ if ((UNINSTALL)); then
     [[ -s "$ROOT_CERT" ]] || curl -sk --max-time 10 "${STEPCA_URL}/roots.pem" -o "$ROOT_CERT" || true
     ca_args=()
     [[ -s "$ROOT_CERT" ]] && ca_args=(--cacert "$ROOT_CERT")
-    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
-      "${ca_args[@]}" \
-      --resolve "${GITLAB_HOST}:443:${NGINX_IP}" \
-      -X DELETE "https://${GITLAB_HOST}/api/v4/runners" \
-      --data-urlencode "token=${runner_token}" 2>/dev/null || true)"
+    # GitLab may still be starting (e.g. uninstall soon after the cluster boots).
+    # Wait for it to answer instead of giving up on the first connection error.
+    wait_timeout="${GITLAB_UNINSTALL_WAIT:-300}"
+    deadline=$((SECONDS + wait_timeout))
+    waiting=0
+    while :; do
+      code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+        "${ca_args[@]}" \
+        --resolve "${GITLAB_HOST}:443:${NGINX_IP}" \
+        -X DELETE "https://${GITLAB_HOST}/api/v4/runners" \
+        --data-urlencode "token=${runner_token}" 2>/dev/null || true)"
+      [[ "$code" == 204 ]] && break
+      # Connection errors (000) and transient gateway errors are worth retrying;
+      # any 4xx is a real answer from GitLab (e.g. the token is already invalid).
+      if [[ "$code" != 000 && ! "$code" =~ ^(429|5[0-9][0-9])$ ]]; then
+        break
+      fi
+      (( SECONDS < deadline )) || break
+      if (( !waiting )); then
+        log "waiting for GitLab to become available (up to ${wait_timeout}s)"
+        waiting=1
+      fi
+      sleep 5
+    done
     if [[ "$code" == 204 ]]; then
       deregistered=1
       log "removed runner \"$RUNNER_DESCRIPTION\" from GitLab"

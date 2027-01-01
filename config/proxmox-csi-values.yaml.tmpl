@@ -1,0 +1,33 @@
+config:
+  features:
+    provider: "${PROXMOX_CSI_PROVIDER}"
+  clusters:
+    - url: "${PROXMOX_CSI_URL}"
+      insecure: true
+      token_id: "${PROXMOX_TOKEN}"
+      token_secret: "${PROXMOX_SECRET}"
+      region: "${PROXMOX_CSI_REGION}"
+
+# Run the controller on control-plane nodes.
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    effect: NoSchedule
+
+# Run the node plugin on every node (including tainted control-plane nodes).
+node:
+  tolerations:
+    - operator: Exists
+
+storageClass:
+  - name: "${PROXMOX_CSI_STORAGE_CLASS}"
+    storage: "${PROXMOX_CSI_STORAGE}"
+    reclaimPolicy: Delete
+    fstype: "${PROXMOX_CSI_FSTYPE}"
+    ssd: "${PROXMOX_CSI_SSD}"
+    extraParameters:
+      storageFormat: "${PROXMOX_CSI_STORAGE_FORMAT}"
+      discard: "${PROXMOX_CSI_DISCARD}"
+    annotations:
+      storageclass.kubernetes.io/is-default-class: "${PROXMOX_CSI_DEFAULT_STORAGE_CLASS}"

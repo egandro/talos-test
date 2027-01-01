@@ -1,11 +1,14 @@
 .DEFAULT_GOAL := all
 
-.PHONY: cluster-lab-hosts all iso iso-url vms destroy-vms destroy-cluster rebuild info-vms eject-isos cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql valkey garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual talosctl nodegroup-create nodegroup-drop nodegroup-status nodegroup-taint nodegroup-prune gitlab-runner-fastlane gitlab-runner-airgap artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-tags gitlab-runner-tags-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove
+.PHONY: bootstrap bootstrap-status bootstrap-delete talos-cluster-status talos-pivot download download-url create-templates stop destroy destroy-templates templates-status token pve-token cephfs-token lab-hosts gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql cloudnative-pg cloudnative-pg-remove cloudnative-pg-credentials valkey valkey-operator valkey-operator-remove valkey-op-credentials garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
 
 # Full lab stack, in dependency order.
-# MetalLB is installed by the cluster target.
 all:
 	$(MAKE) cluster
+	$(MAKE) cephfs-token
+	$(MAKE) cephfs-csi
+	$(MAKE) proxmox-csi
+	$(MAKE) metallb
 	$(MAKE) cert-manager
 	$(MAKE) ingress
 	$(MAKE) monitoring
@@ -18,39 +21,115 @@ all:
 	$(MAKE) gitlab-admin
 	$(MAKE) gitlab-monitoring
 	$(MAKE) gitlab-runner
-	$(MAKE) gitlab-runner-fastlane
-	$(MAKE) gitlab-runner-airgap
 	$(MAKE) gitlab-runner-monitoring
-	$(MAKE) gitlab-runner-tags
+	$(MAKE) gitlab-runner-queue-monitoring
+	$(MAKE)
+	$(MAKE) gitlab-runner-airgap
 
-iso:
-	./scripts/install-talos-iso.sh
+# CAPMOX bootstrap cluster (temporary kind cluster + clusterctl pivot).
+bootstrap:
+	./capmox-bootstrap/scripts/bootstrap.sh
 
-iso-url:
-	./scripts/install-talos-iso.sh --url-only
+bootstrap-status:
+	./capmox-bootstrap/scripts/status.sh
 
-vms:
-	./scripts/create-talos-vms.sh
+bootstrap-delete:
+	./capmox-bootstrap/scripts/kind.sh delete
 
-destroy-vms:
-	./scripts/destroy-talos-vms.sh
+talos-cluster-status:
+	./capmox-bootstrap/scripts/talos-cluster-status.sh
 
-destroy-cluster:
-	./scripts/destroy-talos-vms.sh
-	rm -rf cluster
+talos-pivot:
+	./capmox-bootstrap/scripts/talos-pivot.sh
 
-rebuild:
-	$(MAKE) destroy-cluster
-	$(MAKE) cluster
+download:
+	./scripts/download.sh
 
-info-vms:
-	./scripts/info-talos-vms.sh
+download-url:
+	./scripts/download.sh --url-only
 
-eject-isos:
-	./scripts/eject-talos-isos.sh
+create-templates:
+	./scripts/create-templates.sh $(if $(TALOS_VERSION),--version "$(TALOS_VERSION)") $(if $(FORCE),--force)
 
-cluster:
-	./scripts/create-talos-cluster.sh
+stop:
+	./scripts/stop.sh
+
+destroy:
+	./scripts/destroy.sh
+
+destroy-templates:
+	./scripts/destroy-templates.sh
+
+templates-status:
+	./scripts/templates-status.sh
+
+token: pve-token
+
+pve-token:
+	./scripts/token.sh
+
+cephfs-token:
+	./scripts/cephfs-token.sh $(if $(ROTATE),--rotate) $(if $(DELETE),--delete)
+
+talos-cluster:
+	./scripts/talos-cluster.sh
+
+cephfs-csi:
+	./scripts/install-cephfs-csi.sh
+
+cephfs-csi-remove:
+	./scripts/install-cephfs-csi.sh --uninstall
+
+metallb:
+	./scripts/install-metallb.sh
+
+metallb-remove:
+	./scripts/install-metallb.sh --uninstall
+
+proxmox-csi:
+	./scripts/install-proxmox-csi.sh
+
+proxmox-csi-remove:
+	./scripts/install-proxmox-csi.sh --uninstall
+
+proxmox-csi-test:
+	./scripts/install-proxmox-csi-test.sh
+
+proxmox-csi-test-remove:
+	./scripts/install-proxmox-csi-test.sh --uninstall
+
+pve2-local-test:
+	./scripts/install-pve2-local-test.sh
+
+pve2-local-test-remove:
+	./scripts/install-pve2-local-test.sh --uninstall
+
+tuppr:
+	./scripts/install-tuppr.sh
+
+tuppr-remove:
+	./scripts/install-tuppr.sh --uninstall
+
+tuppr-status:
+	./scripts/tuppr-status.sh
+
+tuppr-k8s:
+	./scripts/update-cluster.sh --k8s
+
+set-capi-k8s-version:
+	./scripts/update-cluster.sh --capi-k8s-version "$(CAPI_KUBERNETES_VERSION)"
+
+pve-talos-drain:
+	./scripts/pve-talos-drain.sh "$(NODE)"
+
+pve-talos-undrain:
+	./scripts/pve-talos-undrain.sh "$(NODE)"
+
+pve-talos-status:
+	./scripts/pve-talos-status.sh "$(NODE)"
+
+tuppr-talos:
+	./scripts/update-cluster.sh --talos
 
 cert-manager:
 	./scripts/install-cert-manager.sh
@@ -83,14 +162,43 @@ metrics-server:
 postgresql:
 	./scripts/install-postgresql.sh
 
+cloudnative-pg:
+	./scripts/install-cloudnative-pg.sh
+
+cloudnative-pg-remove:
+	./scripts/install-cloudnative-pg.sh --uninstall
+
+cloudnative-pg-credentials:
+	@set -a; [ ! -f .env ] || . ./.env; set +a; \
+	ns="$${CNPG_NAMESPACE:-cnpg}"; \
+	secret="$${ns}/cnpg-superuser"; \
+	user=$$(kubectl -n "$$ns" get secret cnpg-superuser -o jsonpath='{.data.username}' | base64 -d); \
+	pass=$$(kubectl -n "$$ns" get secret cnpg-superuser -o jsonpath='{.data.password}' | base64 -d); \
+	printf 'Secret: %s\nUser: %s\nPassword: %s\n' "$$secret" "$$user" "$$pass"
+
 valkey:
 	./scripts/install-valkey.sh
+
+valkey-operator:
+	./scripts/install-valkey-operator.sh
+
+valkey-operator-remove:
+	./scripts/install-valkey-operator.sh --uninstall
+
+valkey-op-credentials:
+	@set -a; [ ! -f .env ] || . ./.env; set +a; \
+	ns="$${VALKEY_OPERATOR_NAMESPACE:-valkey-operator-system}"; \
+	secret="$${ns}/valkey-op-auth"; \
+	user=default; \
+	pass=$$(kubectl -n "$$ns" get secret valkey-op-auth -o jsonpath='{.data.password}' | base64 -d); \
+	printf 'Secret: %s\nUser: %s\nPassword: %s\nHost: %s:6379\n' "$$secret" "$$user" "$$pass" "$${VALKEY_OP_HOSTNAME:-valkey-ha.lab.home.arpa}"
 
 garage:
 	./scripts/install-garage.sh
 
 garage-token:
-	kubectl -n gitlab-deps get secret garage-admin-token \
+	@set -a; [ ! -f .env ] || . ./.env; set +a; \
+	kubectl -n "$${GARAGE_NAMESPACE:-garage}" get secret garage-admin-token \
 	  -o jsonpath='{.data.admin-token}' | base64 -d; echo
 
 gitlab:
@@ -105,12 +213,12 @@ gitlab-runner:
 gitlab-runner-monitoring:
 	./scripts/install-gitlab-runner-monitoring.sh
 
-# Custom dashboard + exporter + alert for pending CI jobs per runner tag (dashboards/gitlab-runner-tags).
-gitlab-runner-tags:
-	$(MAKE) -C dashboards/gitlab-runner-tags install
+# Custom dashboard + exporter + alert for pending CI jobs per runner tag (dashboards/gitlab-runner-queue-monitoring).
+gitlab-runner-queue-monitoring:
+	$(MAKE) -C dashboards/gitlab-runner-queue-monitoring install
 
-gitlab-runner-tags-remove:
-	$(MAKE) -C dashboards/gitlab-runner-tags uninstall
+gitlab-runner-queue-monitoring-remove:
+	$(MAKE) -C dashboards/gitlab-runner-queue-monitoring uninstall
 
 gitlab-registry-auth:
 	./scripts/install-gitlab-registry-auth.sh
@@ -178,45 +286,10 @@ cluster-use-ak-registry-remove:
 cluster-use-gitlab-registry:
 	./scripts/cluster-use-gitlab-registry.sh
 
-# --- Node groups: extra nodes, created by the fastlane/airgap runner targets in "all" -------------------
-# Groups are defined by TALOS_<GROUP>_* in env.sample / .env.
-#   make nodegroup-create GROUP=fastlane [COUNT=3]
-#   make nodegroup-drop   GROUP=fastlane [NODES="talos-fast2"] [FORCE=1] [YES=1]
-#   make nodegroup-status|nodegroup-taint|nodegroup-prune GROUP=fastlane
-# fastlane-* and airgap-* below are shortcuts for the two defined groups.
-
-nodegroup-create:
-	./scripts/nodegroup.sh $(GROUP) create $(COUNT)
-
-nodegroup-drop:
-	./scripts/nodegroup.sh $(GROUP) drop $(NODES) $(if $(FORCE),--force) $(if $(YES),--yes)
-
-nodegroup-status:
-	./scripts/nodegroup.sh $(GROUP) status
-
-nodegroup-taint:
-	./scripts/nodegroup.sh $(GROUP) taint
-
-nodegroup-prune:
-	./scripts/nodegroup.sh $(GROUP) prune
-
-NODEGROUPS := fastlane airgap
-define NODEGROUP_SHORTCUTS
-.PHONY: $(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune
-$(1)-create $(1)-drop $(1)-status $(1)-taint $(1)-prune:
-	@$$(MAKE) --no-print-directory nodegroup-$$(subst $(1)-,,$$@) GROUP=$(1)
-endef
-$(foreach g,$(NODEGROUPS),$(eval $(call NODEGROUP_SHORTCUTS,$(g))))
-
-# Runners for the node groups (airgap also gets NetworkPolicies). Part of "all"; they create
-# their node group (extra VMs) if it does not exist yet.
-gitlab-runner-fastlane:
-	./scripts/install-gitlab-runner.sh fastlane
-
-# Airgap runner: jobs tagged "airgap" run in their own namespace, where a
-# NetworkPolicy limits job pods to the lab's GitLab and registry.
+# Airgap runner: jobs tagged "airgap" run in their own namespace on the existing
+# workers, with NetworkPolicies limiting job pods to the lab's GitLab and registry.
 gitlab-runner-airgap:
 	./scripts/install-gitlab-runner.sh airgap
 
-cluster-lab-hosts:
-	./scripts/cluster-lab-hosts.sh
+lab-hosts:
+	./scripts/lab-hosts.sh

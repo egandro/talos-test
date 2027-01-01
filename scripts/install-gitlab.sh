@@ -20,10 +20,13 @@ done
 [[ -z "$registry_flag_from_caller" ]] || GITLAB_REGISTRY_ENABLED="$registry_flag_from_caller"
 
 GITLAB_NAMESPACE="${GITLAB_NAMESPACE:-gitlab}"
-GITLAB_DEPS_NAMESPACE="${GITLAB_DEPS_NAMESPACE:-gitlab-deps}"
-GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-gitlab-deps}"
-GITLAB_CHART_VERSION="${GITLAB_CHART_VERSION:-10.6.3}"
+POSTGRES_NAMESPACE="${POSTGRES_NAMESPACE:-postgresql}"
+VALKEY_NAMESPACE="${VALKEY_NAMESPACE:-valkey}"
+GARAGE_NAMESPACE="${GARAGE_NAMESPACE:-garage}"
+GITLAB_CHART_VERSION="${GITLAB_CHART_VERSION:-10.7.0}"
 GITLAB_ROOT_PASSWORD="${GITLAB_ROOT_PASSWORD:-LabGit2026!}"
+WORKLOAD_STORAGE_CLASS="${WORKLOAD_STORAGE_CLASS:-cephfs}"
+export WORKLOAD_STORAGE_CLASS
 GITLAB_SSH_PORT="${GITLAB_SSH_PORT:-10222}"
 GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
 REGISTRY_HOST="${REGISTRY_HOST:-registry.${LAB_DOMAIN:-lab.home.arpa}}"
@@ -41,11 +44,11 @@ GITLAB_DASHBOARD_FILE="$root_dir/config/grafana-dashboards/gitlab.json"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl envsubst curl; do
+for cmd in helm kubectl curl; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 # Usage: install-gitlab.sh [--uninstall]
@@ -75,12 +78,12 @@ kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
   die "ingress-nginx not found; run 'make ingress' first"
-kubectl get storageclass/local-path >/dev/null 2>&1 ||
-  die "StorageClass local-path not found; run 'make monitoring' first"
+kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
+  die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
-kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/postgresql-auth >/dev/null 2>&1 ||
+kubectl -n "$POSTGRES_NAMESPACE" get secret/postgresql-auth >/dev/null 2>&1 ||
   die "PostgreSQL secret not found; run 'make postgresql' first"
-kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/valkey-auth >/dev/null 2>&1 ||
+kubectl -n "$VALKEY_NAMESPACE" get secret/valkey-auth >/dev/null 2>&1 ||
   die "Valkey secret not found; run 'make valkey' first"
 kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-credentials >/dev/null 2>&1 ||
   die "Garage credentials not found; run 'make garage' first"
@@ -89,9 +92,9 @@ if (( ${#GITLAB_ROOT_PASSWORD} < 8 )) || [[ "${GITLAB_ROOT_PASSWORD,,}" == *root
   die "GitLab rejects the requested root password: it must be at least 8 characters and must not contain the username 'root'. Set GITLAB_ROOT_PASSWORD to a valid value, for example: openssl rand -base64 24"
 fi
 
-postgres_password="$(kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/postgresql-auth \
+postgres_password="$(kubectl -n "$POSTGRES_NAMESPACE" get secret/postgresql-auth \
   -o jsonpath='{.data.password}' | base64 -d)"
-valkey_password="$(kubectl -n "$GITLAB_DEPS_NAMESPACE" get secret/valkey-auth \
+valkey_password="$(kubectl -n "$VALKEY_NAMESPACE" get secret/valkey-auth \
   -o jsonpath='{.data.valkey-password}' | base64 -d)"
 garage_access_key="$(kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-credentials \
   -o jsonpath='{.data.access-key}' | base64 -d)"
@@ -223,9 +226,7 @@ kubectl -n "$GITLAB_NAMESPACE" create secret generic gitlab-registry-storage \
   --from-literal=config="${registry_storage_config}" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
-mkdir -p "$RENDERED_DIR"
-envsubst "\${LAB_DOMAIN} \${GITLAB_HOST} \${REGISTRY_HOST} \${GITLAB_SSH_PORT} \${NGINX_IP} \${GITLAB_DEPS_NAMESPACE} \${GARAGE_NAMESPACE}" \
-  < "$root_dir/config/gitlab-values.yaml.tmpl" > "$VALUES_FILE"
+VALUES_FILE="$root_dir/config/gitlab-values.yaml"
 
 log "installing GitLab CE $GITLAB_CHART_VERSION (registry enabled: $GITLAB_REGISTRY_ENABLED)"
 helm repo add gitlab https://charts.gitlab.io --force-update >/dev/null
@@ -236,6 +237,9 @@ helm upgrade --install gitlab gitlab/gitlab \
   --values "$VALUES_FILE" \
   --set registry.enabled="$GITLAB_REGISTRY_ENABLED" \
   --set global.registry.enabled="$GITLAB_REGISTRY_ENABLED" \
+  --set global.psql.host="postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local" \
+  --set global.redis.host="valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local" \
+  --set gitlab.gitaly.persistence.storageClass="$WORKLOAD_STORAGE_CLASS" \
   --timeout 40m
 
 # Not 'helm --wait': Deployments have a hard 10m progress deadline that
@@ -341,8 +345,8 @@ GitLab CE is ready.
 
 External services:
 
-  PostgreSQL: postgresql.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local:5432
-  Valkey:     valkey-master.${GITLAB_DEPS_NAMESPACE}.svc.cluster.local:6379
+  PostgreSQL: postgresql.${POSTGRES_NAMESPACE}.svc.cluster.local:5432
+  Valkey:     valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local:6379
   Garage:     http://garage.${GARAGE_NAMESPACE}.svc.cluster.local:3900
 
 The hostnames already resolve to ${NGINX_IP} on vmbr1:

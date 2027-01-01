@@ -1,0 +1,19 @@
+{
+  "description": "CloudNativePG dashboard for ConfigMap provisioning: replace the expression datasource input and strip the Grafana.com import inputs/metadata. ${DS_PROMETHEUS} is replaced by download-grafana-dashboard.sh --datasource-uid prometheus.",
+  "source": "https://grafana.com/grafana/dashboards/20417-cloudnativepg/",
+  "operations": [
+    {
+      "type": "replace-string",
+      "from": "${DS_EXPRESSION}",
+      "to": "__expr__"
+    },
+    {
+      "type": "remove-key",
+      "key": "__inputs"
+    },
+    {
+      "type": "remove-key",
+      "key": "__requires"
+    }
+  ]
+}

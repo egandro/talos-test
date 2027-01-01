@@ -25,7 +25,7 @@ done
 
 LAB_DOMAIN="${LAB_DOMAIN:-lab.home.arpa}"
 MONITORING_NAMESPACE="${MONITORING_NAMESPACE:-monitoring}"
-KUBE_PROMETHEUS_STACK_VERSION="${KUBE_PROMETHEUS_STACK_VERSION:-94.5.0}"
+KUBE_PROMETHEUS_STACK_VERSION="${KUBE_PROMETHEUS_STACK_VERSION:-97.3.1}"
 GRAFANA_HOST="${GRAFANA_HOST:-grafana.${LAB_DOMAIN}}"
 NTFY_HOST="${NTFY_HOST:-ntfy.${LAB_DOMAIN}}"
 NTFY_IP="${NTFY_IP:-172.16.173.17}"
@@ -46,7 +46,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 for cmd in helm kubectl curl jq; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
-[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make cluster' first"
+[[ -f "$KUBECONFIG_FILE" ]] || die "missing $KUBECONFIG_FILE; run 'make talos-cluster' first"
 export KUBECONFIG="$KUBECONFIG_FILE"
 mkdir -p "$RENDERED_DIR"
 

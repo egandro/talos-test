@@ -1,0 +1,174 @@
+# Proxmox CSI storage (`local-zfs`)
+
+Installs the [Proxmox CSI plugin](https://github.com/sergelogvinov/proxmox-csi-plugin)
+and creates a Kubernetes StorageClass named `local-zfs` backed by the Proxmox
+storage `ceph`.
+
+## Install
+
+Run after the cluster exists (`cluster/kubeconfig` is ready):
+
+```bash
+make proxmox-csi
+```
+
+This only uses `cluster/kubeconfig` (no SSH to Proxmox). It:
+
+- reuses `PROXMOX_URL`, `PROXMOX_TOKEN`, `PROXMOX_SECRET` from `.env`
+- labels nodes with `topology.kubernetes.io/region=lab` (and, on CAPMOX
+  clusters, `topology.kubernetes.io/zone=<proxmox-node>`)
+- creates the `csi-proxmox` namespace with privileged PodSecurity
+- installs the pinned Helm chart (`PROXMOX_CSI_VERSION`, default `0.5.19`)
+- creates the `local-zfs` StorageClass with:
+  - `storage: ceph`
+  - `fstype: ext4`
+  - `reclaimPolicy: Delete`
+  - `allowVolumeExpansion: true`
+  - `volumeBindingMode: WaitForFirstConsumer`
+  - **`storageFormat: qcow2`**
+  - **`ssd: "true"`**
+  - **`discard: "on"`**
+
+The plugin token needs VM disk/config permissions on the cluster VMs and
+`Datastore.Allocate*`/`Datastore.Audit` on `ceph`. The CAPMOX token created by
+`make pve-token` has these for VMs in pool `capi` and storage `ceph`.
+
+Override the StorageClass defaults in `.env`:
+
+```dotenv
+PROXMOX_CSI_STORAGE=ceph
+PROXMOX_CSI_STORAGE_CLASS=local-zfs
+PROXMOX_CSI_FSTYPE=ext4
+PROXMOX_CSI_SSD=true
+PROXMOX_CSI_STORAGE_FORMAT=raw
+PROXMOX_CSI_DISCARD=on
+PROXMOX_CSI_DEFAULT_STORAGE_CLASS=false
+```
+
+Changing these settings affects newly created volumes. Existing PVs keep the
+format/settings they were created with (a migration/recreate is required to
+change an existing disk).
+
+## Test
+
+```bash
+make proxmox-csi-test
+```
+
+Deploys namespace `local-zfs-test` with:
+
+- a 1Gi PVC (`hello-data`) on `local-zfs`
+- an init container writing `hello from local-zfs` to
+  `/usr/share/nginx/html/index.html` on the PVC
+- a small nginx deployment and ClusterIP service
+
+Inspect it:
+
+```bash
+export KUBECONFIG="$PWD/cluster/kubeconfig"
+kubectl -n local-zfs-test get pvc,pods,svc
+kubectl -n local-zfs-test port-forward svc/local-zfs-test 8080:80
+# in another terminal:
+curl http://localhost:8080
+```
+
+The PVC becomes a Proxmox disk on `ceph` attached to the node's VM (e.g.
+`scsi1: ceph:...pvc-....raw` with `ssd=1` and discard enabled). Anything
+written to the mount lives on that disk and persists across pod restarts.
+
+Remove the test:
+
+```bash
+make proxmox-csi-test-remove
+```
+
+Deletes namespace `local-zfs-test`; because `reclaimPolicy: Delete`, the PV
+and its Proxmox disk are deleted too.
+
+## Pin storage to a node
+
+There are two ways to control placement, depending on what you mean by "pin":
+
+### Pin a pod/PVC to a Kubernetes node
+
+Add `nodeSelector` or `nodeAffinity` to the pod:
+
+```yaml
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: talos-test-control-plane-vfhpg
+```
+
+With `volumeBindingMode: WaitForFirstConsumer`, the CSI volume is provisioned
+and attached on the node where the pod is scheduled.
+
+### Restrict a StorageClass to a Proxmox zone
+
+`allowedTopologies` restricts where volumes from a StorageClass can be used:
+
+```yaml
+storageClass:
+  - name: local-zfs-pve1
+    storage: ceph
+    reclaimPolicy: Delete
+    fstype: ext4
+    ssd: "true"
+    extraParameters:
+      storageFormat: qcow2
+      discard: "on"
+    allowedTopologies:
+      - matchLabelExpressions:
+          - key: topology.kubernetes.io/region
+            values:
+              - lab
+          - key: topology.kubernetes.io/zone
+            values:
+              - pve1
+```
+
+The nodes need matching `topology.kubernetes.io/region` and
+`topology.kubernetes.io/zone` labels (`make proxmox-csi` sets them for CAPMOX
+clusters; check with `kubectl get nodes -L topology.kubernetes.io/region,topology.kubernetes.io/zone`).
+
+## Local-storage test on a pve2 node (`pve2-local-test`)
+
+Tests a node-local Proxmox storage (`local`) on `pve2` by spawning a dedicated
+CAPMOX node on `pve2`:
+
+```bash
+make pve2-local-test
+```
+
+What it creates:
+
+- a `MachineDeployment` / `ProxmoxMachineTemplate`
+  (`talos-test-pve2-local`) with `allowedNodes: [pve2]`, cloning the pve2 local
+  template `9002`, 8 cores, 4 GiB RAM, 32 GiB root disk
+- a Talos node labelled `pve2-local-test=true`,
+  `topology.kubernetes.io/region=lab`, `topology.kubernetes.io/zone=pve2`
+- StorageClass `pve2-local-storage` using Proxmox `local` storage with
+  `allowedTopologies` pinned to zone `pve2` (qcow2, ssd, discard, ext4)
+- namespace `pve2-local-test` with a 1Gi PVC and a pinned hello-world nginx
+
+The script only talks to the Kubernetes API (kubectl); no SSH to Proxmox is
+needed. The CAPMOX/CSI token needs `PVEDatastoreAdmin` on `local` (handled by
+`make pve-token` / `CAPMOX_DATASTORES`, and already applied on the lab cluster).
+
+Remove everything (nginx, PVC/PV + local Proxmox disk, StorageClass, and the
+spawned node/VM):
+
+```bash
+make pve2-local-test-remove
+```
+
+The node's CPU type comes from the cloned VM template (CAPMOX has no CPU-type
+field); see [`capmox.md`](capmox.md#cpu-type-for-spawned-nodes).
+
+## Uninstall
+
+```bash
+make proxmox-csi-remove
+```
+
+Removes the Helm release, StorageClass and `csi-proxmox` namespace. The Proxmox
+user/token is left in place.
