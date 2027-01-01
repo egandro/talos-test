@@ -87,11 +87,8 @@ for _ in $(seq 1 60); do
 done
 [[ "$ready" == "true" ]] || die "Garage pod did not become ready"
 
-sed "s/\${GARAGE_NAMESPACE}/${GARAGE_NAMESPACE}/g" \
-  "$root_dir/config/garage-admin-ingress.yaml" | kubectl apply -f - >/dev/null
-
 log "waiting for Garage TLS certificates"
-for cert in garage-s3-tls garage-admin-tls; do
+for cert in garage-s3-tls; do
   for _ in $(seq 1 90); do
     kubectl -n "$GARAGE_NAMESPACE" get certificate/"$cert" >/dev/null 2>&1 && break
     sleep 2
@@ -153,7 +150,6 @@ cat <<EOF
 Garage is ready.
 
   S3 API:       https://garage.lab.home.arpa
-  Admin UI:     https://garage-admin.lab.home.arpa
   S3 endpoint:  http://garage.${GARAGE_NAMESPACE}.svc.cluster.local:3900
   Region:       garage
   Access key:   stored in ${GARAGE_NAMESPACE}/garage-gitlab-credentials

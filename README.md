@@ -125,7 +125,6 @@ The lab dnsmasq serves static records from
 172.16.173.222 valkey.lab.home.arpa
 172.16.173.222 postgres.lab.home.arpa
 172.16.173.222 garage.lab.home.arpa
-172.16.173.222 garage-admin.lab.home.arpa
 172.16.173.16  ca.lab.home.arpa
 ```
 
@@ -461,7 +460,6 @@ Valkey and Garage S3 storage.
 | Valkey | `valkey.lab.home.arpa:6379` |
 | PostgreSQL | `postgres.lab.home.arpa:5432` |
 | Garage S3 | `https://garage.lab.home.arpa` |
-| Garage admin | `https://garage-admin.lab.home.arpa` |
 
 Root login uses `GITLAB_ROOT_PASSWORD`. GitLab rejects `root` as a password
 (minimum 8 characters), so `env.sample` uses `LabGit2026!`; generate a real one

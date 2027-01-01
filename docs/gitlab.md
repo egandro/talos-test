@@ -38,7 +38,6 @@ a GitLab uninstall.
 | Valkey | `valkey.lab.home.arpa:6379` | `VALKEY_PASSWORD` |
 | PostgreSQL | `postgres.lab.home.arpa:5432` | user `gitlab`, `POSTGRES_PASSWORD` |
 | Garage S3 API | <https://garage.lab.home.arpa> | Garage access key |
-| Garage admin UI | <https://garage-admin.lab.home.arpa> | Garage admin token |
 
 Valkey and PostgreSQL are TCP-only. They use the lab passwords and no TLS.
 Garage S3 has its own access key; the admin UI is protected by an admin token.
@@ -53,7 +52,6 @@ Append to `/etc/hosts` and
 172.16.173.222 valkey.lab.home.arpa
 172.16.173.222 postgres.lab.home.arpa
 172.16.173.222 garage.lab.home.arpa
-172.16.173.222 garage-admin.lab.home.arpa
 ```
 
 GitLab and registry are already present:
