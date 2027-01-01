@@ -33,14 +33,36 @@ for i in $(seq 1 120); do
 done
 log "PVE node $node is reachable"
 
-# 2. Wait for its Talos nodes to be Ready, then uncordon workers.
-mapfile -t names < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -o json |
-  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | .metadata.name')
-if ((${#names[@]} == 0)); then
+# 2. Start its stopped VMs (for example when the PVE node was not rebooted and
+#    onboot=1 never got a chance to boot them), wait for Talos nodes Ready,
+#    then uncordon workers.
+mapfile -t machines < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -l "cluster.x-k8s.io/cluster-name=$CLUSTER_NAME" -o json |
+  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | "\(.metadata.name)\t\(.spec.virtualMachineID // "")\t\(if .metadata.labels["cluster.x-k8s.io/control-plane"] != null then "control-plane" else "worker" end)"')
+if ((${#machines[@]} == 0)); then
   warn "no CAPMOX ProxmoxMachines found on $node; skipping node wait"
 fi
 
-for name in "${names[@]}"; do
+names=()
+roles=()
+for entry in "${machines[@]}"; do
+  IFS=$'\t' read -r name vmid role <<<"$entry"
+  names+=("$name")
+  roles+=("$role")
+  [[ -n "$vmid" ]] || continue
+  state="$(pve_node_ssh "$node" "qm status $vmid" 2>/dev/null | awk '{print $2}' || true)"
+  if [[ "$state" == "running" ]]; then
+    continue
+  fi
+  if pve_node_ssh "$node" "qm start $vmid" >/dev/null 2>&1; then
+    log "started VM $vmid ($name) on $node"
+  else
+    warn "could not start VM $vmid ($name) via qm start (state: ${state:-unknown}); waiting anyway"
+  fi
+done
+
+for idx in "${!names[@]}"; do
+  name="${names[$idx]}"
+  role="${roles[$idx]}"
   log "waiting for Talos node $name to become Ready"
   ready=0
   for i in $(seq 1 180); do
@@ -51,7 +73,7 @@ for name in "${names[@]}"; do
     sleep 5
   done
   ((ready)) || die "Talos node $name did not become Ready in time"
-  if [[ -z "$(kubectl get node "$name" -o json | jq -r '.metadata.labels["node-role.kubernetes.io/control-plane"] // ""')" ]]; then
+  if [[ "$role" == "worker" ]]; then
     log "uncordoning worker $name"
     kubectl uncordon "$name" >/dev/null
   fi

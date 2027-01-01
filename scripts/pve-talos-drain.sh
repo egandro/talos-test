@@ -39,8 +39,8 @@ if [[ -n "$existing" ]]; then
 fi
 
 # 2. Find the Machines/ProxmoxMachines hosted on that PVE node.
-mapfile -t pms < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -o json |
-  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | "\(.metadata.name)\t\(.spec.virtualMachineID)"')
+mapfile -t pms < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -l "cluster.x-k8s.io/cluster-name=$CLUSTER_NAME" -o json |
+  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | "\(.metadata.name)\t\(.spec.virtualMachineID)\t\(if .metadata.labels["cluster.x-k8s.io/control-plane"] != null then "control-plane" else "worker" end)"')
 if ((${#pms[@]} == 0)); then
   warn "no CAPMOX ProxmoxMachines found on $node"
   exit 0
@@ -49,14 +49,12 @@ fi
 # 3. Drain workers; collect node IPs (for graceful Talos shutdown).
 declare -a node_ips
 for entry in "${pms[@]}"; do
-  IFS=$'\t' read -r name vmid <<<"$entry"
+  IFS=$'\t' read -r name vmid role <<<"$entry"
   node_json="$(kubectl get node "$name" -o json 2>/dev/null || true)"
   if [[ -n "$node_json" ]]; then
     raw_ip="$(jq -r '.status.addresses[]? | select(.type == "InternalIP") | .address' <<<"$node_json" | head -n1)"
-    is_cp="$(jq -r '.metadata.labels["node-role.kubernetes.io/control-plane"] // ""' <<<"$node_json")"
   else
     raw_ip=""
-    is_cp=""
   fi
   if [[ -z "$raw_ip" && -n "$vmid" ]]; then
     raw_ip="$(pve_node_ssh "$node" "qm agent $vmid network-get-interfaces 2>/dev/null" 2>/dev/null |
@@ -65,7 +63,7 @@ for entry in "${pms[@]}"; do
   fi
   [[ -n "$raw_ip" ]] && node_ips+=("$raw_ip")
 
-  if [[ -n "$is_cp" ]]; then
+  if [[ "$role" == "control-plane" ]]; then
     log "control-plane $name ($node, vmID ${vmid:-?}): skipping kubectl drain; will shut down"
   else
     log "draining worker $name"
@@ -78,7 +76,7 @@ done
 # 4. Gracefully shut down the Talos nodes.
 idx=0
 for entry in "${pms[@]}"; do
-  IFS=$'\t' read -r name vmid <<<"$entry"
+  IFS=$'\t' read -r name vmid _role <<<"$entry"
   ip="${node_ips[$idx]:-}"
   idx=$((idx + 1))
   if [[ -n "$ip" ]]; then

@@ -37,8 +37,8 @@ else
   echo "CAPMOX allowedNodes: $allowed (EXCLUDES $node — drained/maintenance)"
 fi
 
-mapfile -t pms < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -o json 2>/dev/null |
-  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | "\(.metadata.name)\t\(.spec.virtualMachineID // "-")\t\(.status.vmStatus // "-")"')
+mapfile -t pms < <(kubectl -n "$CAPMOX_NAMESPACE" get proxmoxmachines -l "cluster.x-k8s.io/cluster-name=$CLUSTER_NAME" -o json 2>/dev/null |
+  jq -r --arg node "$node" '.items[]? | select(.status.proxmoxNode == $node) | "\(.metadata.name)\t\(.spec.virtualMachineID // "-")\t\(.status.vmStatus // "-")\t\(if .metadata.labels["cluster.x-k8s.io/control-plane"] != null then "control-plane" else "worker" end)"')
 
 if ((${#pms[@]} == 0)); then
   echo "Talos nodes on $node: none"
@@ -47,15 +47,14 @@ fi
 
 echo "Talos nodes on $node:"
 for entry in "${pms[@]}"; do
-  IFS=$'\t' read -r name vmid vmstatus <<<"$entry"
+  IFS=$'\t' read -r name vmid vmstatus role <<<"$entry"
   node_json="$(kubectl get node "$name" -o json 2>/dev/null || true)"
   if [[ -z "$node_json" ]]; then
-    echo "  $name (vmID $vmid, vm=$vmstatus): Kubernetes node not registered"
+    echo "  $name (vmID $vmid, vm=$vmstatus, $role): Kubernetes node not registered"
     continue
   fi
   ready="$(jq -r '.status.conditions[]? | select(.type == "Ready") | .status' <<<"$node_json" | head -n1)"
   unsched="$(jq -r '.spec.unschedulable // false' <<<"$node_json")"
-  role="$(jq -r 'if .metadata.labels["node-role.kubernetes.io/control-plane"] != null then "control-plane" else "worker" end' <<<"$node_json")"
   extra=""
   [[ "$unsched" == "true" ]] && extra=", cordoned"
   echo "  $name (vmID $vmid, vm=$vmstatus, $role): Ready=${ready:-Unknown}$extra"
