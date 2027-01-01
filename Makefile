@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: bootstrap bootstrap-status bootstrap-delete talos-cluster-status talos-pivot download download-url create-templates stop destroy destroy-templates templates-status token pve-token cephfs-token lab-hosts gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring download-dashboard metrics-server postgresql cloudnative-pg cloudnative-pg-remove cloudnative-pg-credentials valkey valkey-operator valkey-operator-remove valkey-op-credentials garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
+.PHONY: bootstrap bootstrap-status bootstrap-delete talos-cluster-status talos-pivot download download-url create-templates stop destroy destroy-templates templates-status token pve-token cephfs-token lab-hosts gitlab-runner-airgap all cluster cert-manager ingress nginx-demo monitoring monitoring-notifications proxmox-monitoring garage-cluster-monitoring garage-cluster-monitoring-remove download-dashboard metrics-server postgresql cloudnative-pg cloudnative-pg-remove cloudnative-pg-credentials valkey valkey-operator valkey-operator-remove valkey-op-credentials garage garage-token gitlab gitlab-monitoring gitlab-runner gitlab-runner-monitoring gitlab-registry-auth cluster-use-gitlab-registry gitlab-admin gitlab-admin-remove glab-login glab-logout glab-logout-manual artifact-keeper artifact-keeper-remove ak-login ak-logout ak-logout-manual cluster-use-ak-registry cluster-use-ak-registry-remove labadmin labadmin-remove gitlab-runner-queue-monitoring gitlab-runner-queue-monitoring-remove artifact-keeper-dashboard artifact-keeper-dashboard-remove metallb metallb-remove cephfs-csi cephfs-csi-remove proxmox-csi proxmox-csi-remove proxmox-csi-test proxmox-csi-test-remove pve2-local-test pve2-local-test-remove tuppr tuppr-remove tuppr-status tuppr-k8s tuppr-talos set-capi-k8s-version
 
 # Full lab stack, in dependency order.
 all:
@@ -145,6 +145,12 @@ monitoring:
 
 proxmox-monitoring:
 	./scripts/install-proxmox-monitoring.sh
+
+garage-cluster-monitoring:
+	./scripts/install-garage-monitoring.sh
+
+garage-cluster-monitoring-remove:
+	./scripts/install-garage-monitoring.sh --uninstall
 
 # Send Alertmanager and Grafana alerts to the lab's ntfy server (rerun after `make monitoring`).
 monitoring-notifications:

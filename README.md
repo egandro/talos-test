@@ -256,9 +256,9 @@ See the sections below for details on each component.
 ## Gitlab Payloads
 
 ```bash
-make postgresql    # external PostgreSQL for GitLab
-make valkey        # external Valkey for GitLab
-make garage        # external Garage S3 storage for GitLab
+make postgresql    # MINI PostgreSQL for GitLab
+make valkey        # MINI Valkey for GitLab
+make garage        # MINI Garage S3 storage for GitLab
 make garage-token  # print the Garage web admin token
 make gitlab        # install GitLab CE and its container registry
 make gitlab-admin  # create the labadmin GitLab admin user
@@ -329,6 +329,14 @@ Proxmox cluster dashboard.
 `prometheus@pve!proxmox-monitoring` API token, and downloads and provisions the
 **Proxmox via Prometheus** dashboard. It targets the PVE `vmbr1` addresses
 `172.16.173.11–13`.
+
+`make garage-cluster-monitoring` scrapes the external Garage S3 cluster from
+`proxmox-docker-testing` (`172.16.173.31–39:3903/metrics`, job `garage`, bearer
+token from `GARAGE_METRICS_TOKEN` or
+`../proxmox-docker-testing/storage/garage/secrets.env`) via ScrapeConfig
+`monitoring/garage`, and provisions the official **Garage** Grafana dashboard
+(v2.1.0, downloaded and patched). Remove it with
+`make garage-cluster-monitoring-remove`.
 
 Talos runs the control plane components on localhost, so the
 `kubeControllerManager`, `kubeScheduler`, `kubeProxy` and `kubeEtcd` scrape

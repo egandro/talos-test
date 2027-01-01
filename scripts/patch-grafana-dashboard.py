@@ -90,8 +90,8 @@ def main() -> int:
         return 1
 
     dashboard_id, dashboard_path = sys.argv[1], Path(sys.argv[2])
-    if not dashboard_id.isdigit():
-        print(f"error: dashboard id must be numeric: {dashboard_id}", file=sys.stderr)
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", dashboard_id):
+        print(f"error: invalid dashboard id: {dashboard_id}", file=sys.stderr)
         return 1
 
     repo_root = Path(__file__).resolve().parent.parent
