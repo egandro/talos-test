@@ -7,16 +7,9 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=lib.sh
+. "$script_dir/lib.sh"
+root_dir="$ROOT_DIR"
 
 CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 NAMESPACE="${CAPMOX_NAMESPACE:-capi}"
@@ -37,8 +30,6 @@ for tag in ${TEMPLATE_TAGS//,/ }; do
   MATCH_TAGS_YAML+="          - ${tag}"$'\n'
 done
 REGION="${PROXMOX_CSI_REGION:-lab}"
-K8S_VERSION="${CAPMOX_KUBERNETES_VERSION:-v${TALOS_K8S_VERSION:-1.37.1}}"
-[[ "$K8S_VERSION" == v* ]] || K8S_VERSION="v$K8S_VERSION"
 MACHINE_DEPLOYMENT="${CLUSTER_NAME}-pve2-local"
 MACHINE_TEMPLATE="${CLUSTER_NAME}-pve2-local"
 BOOTSTRAP_TEMPLATE="${CLUSTER_NAME}-worker"
@@ -71,10 +62,6 @@ command -v jq >/dev/null 2>&1 || { echo "error: required command not found: jq" 
 [[ -f "$KUBECONFIG_FILE" ]] || { echo "error: missing $KUBECONFIG_FILE; run 'make talos-cluster' first" >&2; exit 1; }
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-log() { printf '==> %s\n' "$*"; }
-warn() { printf 'warning: %s\n' "$*" >&2; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-
 # Resolve the namespace containing the CAPI Cluster (fallback for clusters
 # created before CAPMOX_NAMESPACE was changed to capi).
 if ! kubectl get cluster "$CLUSTER_NAME" -n "$NAMESPACE" >/dev/null 2>&1; then
@@ -85,6 +72,9 @@ if ! kubectl get cluster "$CLUSTER_NAME" -n "$NAMESPACE" >/dev/null 2>&1; then
     NAMESPACE="$found_ns"
   fi
 fi
+
+# Match the cluster's current Kubernetes version (live CAPI objects).
+K8S_VERSION="$(capi_k8s_version "$CLUSTER_NAME" "$NAMESPACE")"
 
 if [[ "$mode" == uninstall ]]; then
   node_name="$(kubectl get nodes -l pve2-local-test=true -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"

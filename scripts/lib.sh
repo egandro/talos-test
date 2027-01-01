@@ -71,6 +71,32 @@ dispatch() {
   exec "$script" "$@"
 }
 
+# Print the Kubernetes version for new Machines in the CAPI cluster.
+# Unmanaged CAPI has no cluster-wide version field: each MachineDeployment /
+# TalosControlPlane stores its own. Prefer the live workers MachineDeployment
+# (updated by 'make set-capi-k8s-version'), then any MachineDeployment, then
+# the control plane, then env fallbacks. Needs KUBECONFIG set for kubectl.
+capi_k8s_version() {
+  local cluster="${1:-${CLUSTER_NAME:-${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}}}"
+  local ns="${2:-${CAPMOX_NAMESPACE:-capi}}"
+  local v=""
+  v="$(kubectl -n "$ns" get machinedeployment.cluster.x-k8s.io/"${cluster}-workers" \
+    -o jsonpath='{.spec.template.spec.version}' 2>/dev/null || true)"
+  if [[ -z "$v" ]]; then
+    v="$(kubectl -n "$ns" get machinedeployments.cluster.x-k8s.io -o json 2>/dev/null |
+      jq -r '.items[0].spec.template.spec.version // empty' 2>/dev/null || true)"
+  fi
+  if [[ -z "$v" ]]; then
+    v="$(kubectl -n "$ns" get taloscontrolplane.cluster.x-k8s.io/"${cluster}-control-plane" \
+      -o jsonpath='{.spec.version}' 2>/dev/null || true)"
+  fi
+  if [[ -z "$v" ]]; then
+    v="${CAPMOX_KUBERNETES_VERSION:-${TALOS_K8S_VERSION:-1.37.4}}"
+  fi
+  [[ "$v" == v* ]] || v="v$v"
+  printf '%s\n' "$v"
+}
+
 # Resolve a Talos version against the Image Factory. Echoes the canonical vX.Y.Z.
 talos_factory_version() {
   local requested="$1" factory_url="$2" versions_json version

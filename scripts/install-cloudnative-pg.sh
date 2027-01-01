@@ -8,16 +8,9 @@
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root_dir="$(cd "$script_dir/.." && pwd)"
-
-for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/network.env"; do
-  if [[ -f "$env_file" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    . "$env_file"
-    set +a
-  fi
-done
+# shellcheck source=lib.sh
+. "$script_dir/lib.sh"
+root_dir="$ROOT_DIR"
 
 CLUSTER_NAME="${CAPMOX_CLUSTER_NAME:-${TALOS_CLUSTER_NAME:-talos-test}}"
 NAMESPACE="${CAPMOX_NAMESPACE:-capi}"
@@ -54,10 +47,6 @@ done
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
 DASHBOARD_FILE="$root_dir/config/grafana-dashboards/cloudnative-pg.json"
-
-log() { printf '==> %s\n' "$*"; }
-warn() { printf 'warning: %s\n' "$*" >&2; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 command -v jq >/dev/null 2>&1 || die "required command not found: jq"
@@ -107,13 +96,8 @@ kubectl -n "$NAMESPACE" get talosconfigtemplate "$BOOTSTRAP_TEMPLATE" >/dev/null
 kubectl get storageclass "$CNPG_STORAGE_CLASS" >/dev/null 2>&1 ||
   die "StorageClass $CNPG_STORAGE_CLASS not found; run 'make proxmox-csi' first"
 
-# Match the cluster's current Kubernetes version (worker MachineDeployment template).
-K8S_VERSION="$(kubectl -n "$NAMESPACE" get machinedeployment cluster.x-k8s.io/"${CLUSTER_NAME}-workers" \
-  -o jsonpath='{.spec.template.spec.version}' 2>/dev/null || true)"
-if [[ -z "$K8S_VERSION" ]]; then
-  K8S_VERSION="${CAPMOX_KUBERNETES_VERSION:-v${TALOS_K8S_VERSION:-1.37.1}}"
-  [[ "$K8S_VERSION" == v* ]] || K8S_VERSION="v$K8S_VERSION"
-fi
+# Match the cluster's current Kubernetes version (live CAPI objects).
+K8S_VERSION="$(capi_k8s_version "$CLUSTER_NAME" "$NAMESPACE")"
 
 # 1. Dedicated Talos node per PVE node, pinned via allowedNodes.
 for pve in "${PVE_LIST[@]}"; do
