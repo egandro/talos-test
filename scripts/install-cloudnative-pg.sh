@@ -46,7 +46,9 @@ done
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
-DASHBOARD_FILE="$root_dir/config/grafana-dashboards/cloudnative-pg.json"
+RENDERED_DIR="$CLUSTER_DIR/rendered"
+CNPG_DASHBOARD_ID="${CNPG_DASHBOARD_ID:-20417}"
+DASHBOARD_FILE="$RENDERED_DIR/cloudnative-pg.json"
 
 command -v kubectl >/dev/null 2>&1 || die "required command not found: kubectl"
 command -v jq >/dev/null 2>&1 || die "required command not found: jq"
@@ -87,7 +89,6 @@ fi
 
 [[ $# -eq 0 ]] || die "usage: $(basename "$0") [--uninstall]"
 command -v helm >/dev/null 2>&1 || die "required command not found: helm"
-[[ -f "$DASHBOARD_FILE" ]] || die "missing $DASHBOARD_FILE"
 
 kubectl -n "$NAMESPACE" get cluster "$CLUSTER_NAME" >/dev/null 2>&1 ||
   die "CAPI cluster $NAMESPACE/$CLUSTER_NAME not found; run 'make talos-cluster' first"
@@ -275,7 +276,13 @@ spec:
       cnpg: "true"
 EOF2
 
-# 5. Grafana dashboard (same pattern as other lab services).
+# 5. Grafana dashboard (download + patch, same pattern as other lab services).
+mkdir -p "$RENDERED_DIR"
+log "downloading CloudNativePG dashboard $CNPG_DASHBOARD_ID"
+"$script_dir/download-grafana-dashboard.sh" "$CNPG_DASHBOARD_ID" "$DASHBOARD_FILE" \
+  --datasource-uid prometheus
+"$script_dir/patch-grafana-dashboard.py" "$CNPG_DASHBOARD_ID" "$DASHBOARD_FILE"
+
 log "creating CloudNativePG dashboard ConfigMap"
 kubectl -n "$CNPG_NAMESPACE" create configmap cloudnative-pg-dashboard \
   --from-file=cloudnative-pg.json="$DASHBOARD_FILE" \

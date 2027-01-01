@@ -26,28 +26,59 @@ def add_label_to_expr(expr: str, metric_prefix: str, label: str, value: str) -> 
     return pattern.sub(repl, expr)
 
 
+def replace_in_strings(node, old: str, new: str) -> None:
+    if isinstance(node, dict):
+        for key, child in node.items():
+            if isinstance(child, str):
+                node[key] = child.replace(old, new)
+            else:
+                replace_in_strings(child, old, new)
+    elif isinstance(node, list):
+        for index, child in enumerate(node):
+            if isinstance(child, str):
+                node[index] = child.replace(old, new)
+            else:
+                replace_in_strings(child, old, new)
+
+
+def remove_key(node, key_to_remove: str) -> None:
+    if isinstance(node, dict):
+        node.pop(key_to_remove, None)
+        for child in node.values():
+            remove_key(child, key_to_remove)
+    elif isinstance(node, list):
+        for child in node:
+            remove_key(child, key_to_remove)
+
+
 def apply_operation(node, operation: dict) -> None:
-    if operation.get("type") != "promql-add-label":
-        raise ValueError(f"unknown patch operation: {operation.get('type')!r}")
+    op_type = operation.get("type")
 
-    metric_prefix = operation["metric_prefix"]
-    label = operation["label"]
-    value = operation["value"]
+    if op_type == "promql-add-label":
+        metric_prefix = operation["metric_prefix"]
+        label = operation["label"]
+        value = operation["value"]
 
-    def patch(value_node) -> None:
-        if isinstance(value_node, dict):
-            for key, child in value_node.items():
-                if key in ("expr", "query", "definition") and isinstance(child, str):
-                    value_node[key] = add_label_to_expr(
-                        child, metric_prefix, label, value
-                    )
-                else:
-                    patch(child)
-        elif isinstance(value_node, list):
-            for item in value_node:
-                patch(item)
+        def patch(value_node) -> None:
+            if isinstance(value_node, dict):
+                for key, child in value_node.items():
+                    if key in ("expr", "query", "definition") and isinstance(child, str):
+                        value_node[key] = add_label_to_expr(
+                            child, metric_prefix, label, value
+                        )
+                    else:
+                        patch(child)
+            elif isinstance(value_node, list):
+                for item in value_node:
+                    patch(item)
 
-    patch(node)
+        patch(node)
+    elif op_type == "replace-string":
+        replace_in_strings(node, operation["from"], operation["to"])
+    elif op_type == "remove-key":
+        remove_key(node, operation["key"])
+    else:
+        raise ValueError(f"unknown patch operation: {op_type!r}")
 
 
 def main() -> int:
