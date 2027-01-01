@@ -3,11 +3,24 @@
 Target three-plane network layout for Talos + CAPMOX, keeping the current lab
 management network and NAT uplink:
 
+
+> **Status: open for discussion.** Nothing in this document is implemented yet
+> (the lab today only has `vmbr0` NAT and `vmbr1` management). Bridge numbering
+> (`vmbr0` NAT, `vmbr1` management, `vmbr2` fabric, `vmbr3` world), bridge vs.
+> VLAN layout, IP pools, and dedicated world/MetalLB nodes are all proposals
+> and can still change.
+>
+> Planned DNS change for `proxmox-docker-testing`: replace the `dnsmasq`
+> container with [Technitium DNS Server](https://github.com/TechnitiumSoftware/DnsServer)
+> (DHCP/DNS, custom records, API, lease persistence). Scope and migration are
+> still open.
+
+
 | Plane | Bridge | PVE bridge IP | DHCP | Purpose |
 | --- | --- | --- | --- | --- |
 | 1. Management | `vmbr1` (+ `vmbr0` NAT uplink) | yes (`vmbr1` lab services, `vmbr0` NAT gateway) | yes on management for non-Talos; Talos static | Talos management, bootstrap, internet egress, `talosctl`/`kubectl`, lab DNS |
-| 2. Overlay fabric | `vmbr3` | no | no | Talos node-to-node / Kubernetes CNI underlay |
-| 3. World | `vmbr4` (new) | no | no | MetalLB + ingress on selected nodes only |
+| 2. Overlay fabric | `vmbr2` | no | no | Talos node-to-node / Kubernetes CNI underlay |
+| 3. World | `vmbr3` (new) | no | no | MetalLB + ingress on selected nodes only |
 
 ```
         +--------------------------------------------------------------+
@@ -17,7 +30,7 @@ management network and NAT uplink:
         |                                        bootstrap, lab services)|
         +------------------------------+-------------------------------+
                                        |
-                          node-to-node fabric (vmbr3,
+                          node-to-node fabric (vmbr2,
                           IP-less bridge, no DHCP, no gateway)
                                        |
               +------------------------+------------------------+
@@ -25,11 +38,11 @@ management network and NAT uplink:
   +-----------+------------+                     +--------------+-------------+
   | normal workers          |                     | dedicated external nodes   |
   | mgmt (vmbr1+vmbr0)      |                     | mgmt (vmbr1+vmbr0)         |
-  | fabric (vmbr3)          |                     | fabric (vmbr3)             |
-  |                         |                     | world (vmbr4)              |
+  | fabric (vmbr2)          |                     | fabric (vmbr2)             |
+  |                         |                     | world (vmbr3)              |
   +-------------------------+                     +--------------+-------------+
                                                                  |
-                                                    World (vmbr4, public IPs,
+                                                    World (vmbr3, public IPs,
                                                     firewall/routing, no DHCP)
                                                                  |
                                                     MetalLB world pool ->
@@ -57,7 +70,7 @@ Current lab layout is already the management plane:
   there.
 - DNS servers live on management / lab DNS.
 
-## 2. Overlay fabric (`vmbr3`)
+## 2. Overlay fabric (`vmbr2`)
 
 - Pure L2 bridge spanning the Proxmox nodes; the **PVE bridge has no IP and no
   DHCP**.
@@ -67,23 +80,23 @@ Current lab layout is already the management plane:
 - Flannel/Cilium runs over this NIC (`KubeFlannelCNIConfig.extraArgs:
   ["--iface=<fabric nic>"]`), so pod-to-pod traffic stays on the fabric.
 - Node-to-node traffic only; no gateway, no internet, no DHCP.
-- `ProxmoxMachineTemplate`: extra NIC (`net2`) on `vmbr3` with its own
+- `ProxmoxMachineTemplate`: extra NIC (`net2`) on `vmbr2` with its own
   `GlobalInClusterIPPool`; every Talos node has mgmt + NAT + fabric.
 
 If the fabric interface truly had no IP at all, no CNI overlay (Flannel VXLAN,
 Cilium, etc.) could run on it; "IP-less" belongs to the Proxmox bridge, not to
 the Talos interface.
 
-## 3. World (`vmbr4`)
+## 3. World (`vmbr3`)
 
 - **New** external L2/L3 segment for public/real internet IPs, behind firewall
   rules. It does not exist in the current lab yet.
 - Attached **only to dedicated external nodes** as an extra NIC (`net3` on
-  `vmbr4`); normal workers do not get it.
+  `vmbr3`); normal workers do not get it.
 - External nodes have static node IPs and a MetalLB address pool on this
   segment; ingress-nginx/LB workloads are pinned to those nodes (labels/taints;
   see [`metallb.md`](metallb.md) for the pool/node-selector pattern, noting the
-  bridge mapping here supersedes its `vmbr3` internal-network example).
+  bridge mapping here supersedes its `vmbr2` internal-network example).
 - No default route here: outbound internet still goes through management/NAT;
   the connected world subnet handles replies for inbound VIP traffic. Use
   policy routing/upstream firewall rules if asymmetric routing needs it.
@@ -102,15 +115,15 @@ Proposed `networkDevices` order:
 | --- | --- | --- | --- |
 | `net0` | `vmbr0` | NAT/internet uplink | all nodes |
 | `net1` | `vmbr1` | management | all nodes |
-| `net2` | `vmbr3` | overlay fabric | all nodes |
-| `net3` | `vmbr4` | world | dedicated external nodes |
+| `net2` | `vmbr2` | overlay fabric | all nodes |
+| `net3` | `vmbr3` | world | dedicated external nodes |
 
 - IPAM pools: `vmbr0` NAT (existing), `vmbr1` management (existing), new
-  private pool for `vmbr3`, new external pool for `vmbr4`.
+  private pool for `vmbr2`, new external pool for `vmbr3`.
 - `net0` has `defaultIPv4: false` + NAT pool (metric 100); `net1` has
-  `defaultIPv4: true` (management/VIP, metric 200); `vmbr3`/`vmbr4` use
+  `defaultIPv4: true` (management/VIP, metric 200); `vmbr2`/`vmbr3` use
   `defaultIPv4: false` with their own `ipPoolRef`.
-- `CAPMOX_BRIDGES="vmbr0 vmbr1 vmbr3 vmbr4"` so the CAPMOX token has SDN.Use on
+- `CAPMOX_BRIDGES="vmbr0 vmbr1 vmbr2 vmbr3"` so the CAPMOX token has SDN.Use on
   all bridges.
 - External node groups can restrict placement with `allowedNodes` and/or pin
   single-replica `MachineDeployment`s per Proxmox host; see
@@ -130,7 +143,7 @@ VLANs instead of creating a new bridge set per cluster:
 - CAPMOX `ProxmoxMachineTemplate` `networkDevices` sets `vlan: <id>` on each
   NIC (`net0` management VLAN, `net1` fabric VLAN, `net2` world VLAN on
   external nodes).
-- Fabric VLAN (`vmbr3`) stays pure L2 per cluster: no host IP, no DHCP, no
+- Fabric VLAN (`vmbr2`) stays pure L2 per cluster: no host IP, no DHCP, no
   gateway; clusters cannot ARP/see each other's overlays, VIPs or pod traffic.
 - Management VLAN carries that cluster's Talos API/VIP, dnsmasq/DHCP (if
   any), bootstrap and internet NAT path; the `kind` bootstrap Docker network
