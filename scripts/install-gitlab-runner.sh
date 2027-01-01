@@ -109,11 +109,30 @@ if ((UNINSTALL)); then
     [[ -s "$ROOT_CERT" ]] || curl -sk --max-time 10 "${STEPCA_URL}/roots.pem" -o "$ROOT_CERT" || true
     ca_args=()
     [[ -s "$ROOT_CERT" ]] && ca_args=(--cacert "$ROOT_CERT")
-    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
-      "${ca_args[@]}" \
-      --resolve "${GITLAB_HOST}:443:${NGINX_IP}" \
-      -X DELETE "https://${GITLAB_HOST}/api/v4/runners" \
-      --data-urlencode "token=${runner_token}" 2>/dev/null || true)"
+    # GitLab may still be starting (e.g. uninstall soon after the cluster boots).
+    # Wait for it to answer instead of giving up on the first connection error.
+    wait_timeout="${GITLAB_UNINSTALL_WAIT:-300}"
+    deadline=$((SECONDS + wait_timeout))
+    waiting=0
+    while :; do
+      code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+        "${ca_args[@]}" \
+        --resolve "${GITLAB_HOST}:443:${NGINX_IP}" \
+        -X DELETE "https://${GITLAB_HOST}/api/v4/runners" \
+        --data-urlencode "token=${runner_token}" 2>/dev/null || true)"
+      [[ "$code" == 204 ]] && break
+      # Connection errors (000) and transient gateway errors are worth retrying;
+      # any 4xx is a real answer from GitLab (e.g. the token is already invalid).
+      if [[ "$code" != 000 && ! "$code" =~ ^(429|5[0-9][0-9])$ ]]; then
+        break
+      fi
+      (( SECONDS < deadline )) || break
+      if (( !waiting )); then
+        log "waiting for GitLab to become available (up to ${wait_timeout}s)"
+        waiting=1
+      fi
+      sleep 5
+    done
     if [[ "$code" == 204 ]]; then
       deregistered=1
       log "removed runner \"$RUNNER_DESCRIPTION\" from GitLab"
