@@ -39,8 +39,8 @@ RUNNER_CA_SECRET="${GITLAB_RUNNER_CA_SECRET:-gitlab-runner-ca}"
 RUNNER_DESCRIPTION="${GITLAB_RUNNER_DESCRIPTION:-default}"
 RUNNER_TAG="${GITLAB_RUNNER_TAG:-default}"
 GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
 
 # run_untagged is false for the default runner too, on purpose: we do NOT want
 # it to pick up jobs without tags. Jobs must opt in with tags: [<runner tag>],

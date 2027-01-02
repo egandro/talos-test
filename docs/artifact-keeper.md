@@ -35,10 +35,10 @@ make artifact-keeper-remove   # uninstall, deletes the database and all artifact
 
 step-ca validates the name over HTTP (ACME HTTP-01), so it must resolve before
 `make artifact-keeper`. Append to `/etc/hosts` and
-`../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts` (already added there):
+the Technitium records in `../proxmox-docker-testing/config/technitium.json` (already added there):
 
 ```text
-172.16.173.222 artifacts.lab.home.arpa
+172.16.30.200 artifacts.lab.home.arpa
 ```
 
 The host is `AK_HOST` in `config/network.env`; the ingress routes `/` to the web UI and

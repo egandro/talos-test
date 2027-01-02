@@ -16,7 +16,7 @@ primary:
     type: LoadBalancer
     annotations:
       metallb.io/allow-shared-ip: nginx
-      metallb.io/loadBalancerIPs: 172.16.173.222
+      metallb.io/loadBalancerIPs: 172.16.30.200
   persistence:
     enabled: true
     storageClass: cephfs

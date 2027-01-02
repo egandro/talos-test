@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install only the demo nginx site behind ingress-nginx.
+# Install only the demo nginx site behind public-ingress.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,9 +14,9 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
   fi
 done
 
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
+NGINX_IP="${PUBLIC_INGRESS_IP:?set PUBLIC_INGRESS_IP in config/network.env}"
 NGINX_HOST="${NGINX_HOST:-nginx.lab.home.arpa}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
@@ -41,8 +41,8 @@ fi
 
 [[ $# -eq 0 ]] || die "unknown argument: $1"
 
-kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
-  die "ingress-nginx is not installed; run 'make ingress' first"
+kubectl -n public-ingress get service/public-ingress-controller >/dev/null 2>&1 ||
+  die "public-ingress is not installed (create ingress nodes with 'make talos-ingress-nodes', then run 'make ingress')"
 
 mkdir -p "$RENDERED_DIR"
 log "fetching step-ca root certificate"

@@ -19,7 +19,7 @@ done
 NAMESPACE="${GARAGE_MONITORING_NAMESPACE:-monitoring}"
 GARAGE_PVES="${GARAGE_PVES:-pve1 pve2 pve3}"
 GARAGE_NODES_PER_PVE="${GARAGE_NODES_PER_PVE:-3}"
-GARAGE_NODE_IP_START="${GARAGE_NODE_IP_START:-172.16.173.31}"
+GARAGE_NODE_IP_START="${GARAGE_NODE_IP_START:?set GARAGE_NODE_IP_START in env.sample/.env}"
 GARAGE_DASHBOARD_URL="${GARAGE_DASHBOARD_URL:-https://raw.githubusercontent.com/deuxfleurs-org/garage/v2.6.0/script/telemetry/grafana-garage-dashboard-prometheus.json}"
 GARAGE_SECRETS_FILE="${GARAGE_SECRETS_FILE:-$root_dir/../proxmox-docker-testing/storage/garage/secrets.env}"
 CLUSTER_DIR="$root_dir/cluster"

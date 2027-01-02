@@ -30,9 +30,9 @@ export WORKLOAD_STORAGE_CLASS
 GITLAB_SSH_PORT="${GITLAB_SSH_PORT:-10222}"
 GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
 REGISTRY_HOST="${REGISTRY_HOST:-registry.${LAB_DOMAIN:-lab.home.arpa}}"
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
-VMBR1_DNSMASQ_IP="${VMBR1_DNSMASQ_IP:-172.16.173.10}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
+VMBR1_DNSMASQ_IP="${VMBR1_DNSMASQ_IP:?set VMBR1_DNSMASQ_IP in config/network.env}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
@@ -76,8 +76,8 @@ fi
 
 kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
-kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
-  die "ingress-nginx not found; run 'make ingress' first"
+kubectl -n office-ingress get service/office-ingress-controller >/dev/null 2>&1 ||
+  die "office-ingress not found; run 'make talos-ingress-nodes' and 'make ingress' first"
 kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
   die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
@@ -101,8 +101,8 @@ garage_access_key="$(kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-cre
 garage_secret_key="$(kubectl -n "$GARAGE_NAMESPACE" get secret/garage-gitlab-credentials \
   -o jsonpath='{.data.secret-key}' | base64 -d)"
 
-# Allow gitlab-shell (SSH) to share the ingress-nginx MetalLB address.
-kubectl -n ingress-nginx annotate service/ingress-nginx-controller \
+# Allow gitlab-shell (SSH) to share the office-ingress MetalLB address.
+kubectl -n office-ingress annotate service/office-ingress-controller \
   metallb.io/allow-shared-ip=nginx --overwrite >/dev/null
 
 # Feature flag GITLAB_REGISTRY_ENABLED (env / .env): unset = off for a fresh install, and
@@ -130,9 +130,9 @@ check_dns() {
 
   if ((missing)); then
     cat >&2 <<EOF
-error: GitLab hostnames do not resolve to $NGINX_IP via dnsmasq ($VMBR1_DNSMASQ_IP).
+error: GitLab hostnames do not resolve to $NGINX_IP via Technitium ($VMBR1_DNSMASQ_IP).
 
-Add these lines to ../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts:
+Add these records to ../proxmox-docker-testing/config/technitium.json (or run make technitium):
 
   $NGINX_IP $GITLAB_HOST
   $NGINX_IP $REGISTRY_HOST
@@ -349,7 +349,7 @@ External services:
   Valkey:     valkey-primary.${VALKEY_NAMESPACE}.svc.cluster.local:6379
   Garage:     http://garage.${GARAGE_NAMESPACE}.svc.cluster.local:3900
 
-The hostnames already resolve to ${NGINX_IP} on vmbr1:
+The hostnames already resolve to ${NGINX_IP} via office-ingress on vmbr3:
 
   ${NGINX_IP} ${GITLAB_HOST}
   ${NGINX_IP} ${REGISTRY_HOST}

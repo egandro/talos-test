@@ -18,7 +18,7 @@ and removes the kind cluster.
 The Proxmox API token and template are prepared by the parent repo:
 
 ```bash
-make pve-token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0/vmbr1)
+make pve-token     # creates capmox@pve!capi in .env (with SDN.Use on vmbr0-vmbr4)
 make create-templates # downloads the NoCloud image if needed; creates per-node templates 9001/9002/9003
 make templates-status # shows templates/tags/image/pool info
 ```
@@ -63,6 +63,11 @@ make bootstrap
 #    cluster/kubeconfig and cluster/talosconfig.
 make talos-cluster
 
+# Add dedicated office/public ingress workers (2 per plane, pinned to separate
+# Proxmox hosts). Needed for the office/public ingress controllers; can run
+# before or after the pivot.
+make talos-ingress-nodes
+
 # Optional: inspect kind bootstrap status.
 make bootstrap-status
 
@@ -92,14 +97,23 @@ After the pivot the cluster is self-managed and the common Talos repo targets
   (`KIND_VERSION`, `CLUSTERCTL_VERSION`, `CAPI_VERSION`, `CAPMOX_VERSION`,
   `CABPT_VERSION`, `CACPPT_VERSION`, `IPAM_VERSION`, ...).
 - CAPMOX writes static cloud-init network config from IPAM (it has no DHCP
-  option in `ProxmoxMachineTemplate`), so the cluster uses two static ranges:
-  - `net0` on `vmbr0`: `172.30.0.50-172.30.0.59/24`, gateway `172.30.0.1`, DNS `172.30.0.1`
-  - `net1` on `vmbr1`: `172.16.173.40-172.16.173.49/24`, gateway `172.16.173.1`, VIP `172.16.173.30`
-- The lab IP (`net1`) is CAPMOX's default network, so CAPI machine addresses and
-  the Talos endpoints use the reachable `172.16.173.x` address. The NAT network
-  (`net0`) supplies the lower-metric default route/DNS for internet access.
+  option in `ProxmoxMachineTemplate`):
+  - `net0` on `vmbr0`: `172.30.0.40-172.30.0.99/24`, gateway `172.30.0.1`, DNS `172.30.0.1`
+  - `net1` on `vmbr1`: `172.16.10.40-172.16.10.99/24`, gateway `172.16.10.1`, VIP `172.16.10.30`
+  - `net2` on `vmbr2`: `172.16.20.40-172.16.20.99/24` (fabric, no gateway; Flannel `--iface=eth2`)
+  - office ingress workers add `net3` on `vmbr3`: `172.16.30.40-172.16.30.99/24`
+  - public ingress workers add `net4` on `vmbr4`: `172.16.40.40-172.16.40.99/24`
+- The management IP (`net1`) is CAPMOX's default network, so CAPI machine
+  addresses and the Talos endpoints use the reachable `172.16.10.x` address.
+  The NAT network (`net0`) supplies the lower-metric default route/DNS for
+  internet access.
 - The lab step-ca root (`STEPCA_URL/roots.pem`) is fetched at render time and
   injected into Talos machine configs as a `TrustedRootsConfig`.
-- IPAM: `ProxmoxCluster.spec.ipv4Config` provides the default `net1` (lab) pool;
-  a `GlobalInClusterIPPool` provides `net0` (NAT) with gateway metric 100.
+- IPAM: `ProxmoxCluster.spec.ipv4Config` provides the default `net1`
+  (management) pool; `GlobalInClusterIPPool` resources provide `net0` (NAT,
+  gateway metric 100), `net2` (fabric), and the office/public ingress node
+  pools.
+- `make talos-ingress-nodes` renders `manifests/ingress-node.yaml.tmpl` with
+  `scripts/render-ingress-nodes.py` and labels the resulting nodes
+  `ingress-plane=office` / `ingress-plane=public`.
 - Delete a workload cluster with `kubectl --kubeconfig cluster/kubeconfig -n capi delete cluster talos-test`.

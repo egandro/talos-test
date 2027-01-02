@@ -29,8 +29,8 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 GITLAB_HOST="${GITLAB_HOST:-gitlab.${LAB_DOMAIN:-lab.home.arpa}}"
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
 GITLAB_ADMIN_USER="${GITLAB_ADMIN_USER:-labadmin}"
 GLAB_TOKEN_NAME="${GLAB_TOKEN_NAME:-glab-cli}"
 GLAB_TOKEN_DAYS="${GLAB_TOKEN_DAYS:-365}"

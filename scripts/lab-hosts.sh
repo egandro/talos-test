@@ -5,11 +5,11 @@
 #   lab-hosts.sh --uninstall  remove them again
 #
 # Why: image pulls are done by the node's container runtime, which uses the node's own DNS
-# (DHCP gives the nodes 172.30.0.1), not CoreDNS. That server does not know the lab names, so
+# (the nodes get the NAT DNS), not CoreDNS. That server does not know the lab names, so
 # pulling from registry.lab.home.arpa or artifacts.lab.home.arpa fails with "no such host" even
 # though pods resolve them. This is a workaround through Talos'
 # machine.network.extraHostEntries (it ends up in the node's /etc/hosts). The proper fix is a
-# DNS server for the nodes that knows the lab names. The entries must follow NGINX_IP.
+# DNS server for the nodes that knows the lab names. The entries must follow OFFICE_INGRESS_IP.
 # --uninstall removes the whole extraHostEntries list, so do not use it if you added your own.
 set -Eeuo pipefail
 
@@ -19,11 +19,11 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$ROOT_DIR"
 
 LAB_DOMAIN="${LAB_DOMAIN:-lab.home.arpa}"
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
 LAB_HOST_ALIASES="${LAB_HOST_ALIASES:-${GITLAB_HOST:-gitlab.$LAB_DOMAIN} ${REGISTRY_HOST:-registry.$LAB_DOMAIN} ${AK_HOST:-artifacts.$LAB_DOMAIN}}"
 # Extra names, set in .env (see env.sample):
-#   LAB_EXTRA_HOST_ALIASES="ntfy.lab.home.arpa foo.lab.home.arpa"      more names -> NGINX_IP
-#   LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 a b"   "IP name [name...]" entries, ";" separated
+#   LAB_EXTRA_HOST_ALIASES="ntfy.lab.home.arpa foo.lab.home.arpa"      more names -> OFFICE_INGRESS_IP
+#   LAB_EXTRA_HOST_ENTRIES="<ip> nas.lab.home.arpa;10.0.0.5 a b"   "IP name [name...]" entries, ";" separated
 LAB_EXTRA_HOST_ALIASES="${LAB_EXTRA_HOST_ALIASES:-}"
 LAB_EXTRA_HOST_ENTRIES="${LAB_EXTRA_HOST_ENTRIES:-}"
 

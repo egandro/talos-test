@@ -65,8 +65,12 @@ EOF
         docker network connect "$lab_network" "$node_container"
       fi
       # Find the interface on that network and masquerade pod traffic (10.244.0.0/16).
-      lab_iface="$(docker exec "$node_container" ip -4 -o addr show |
-        awk '$4 ~ /^172\.16\.173\./ {print $2}' | head -n1)"
+      lab_ip="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{if eq $k "'"$lab_network"'"}}{{$v.IPAddress}}{{end}}{{end}}' "$node_container" 2>/dev/null || true)"
+      lab_iface=""
+      if [[ -n "$lab_ip" ]]; then
+        lab_iface="$(docker exec "$node_container" ip -4 -o addr show |
+          awk -v ip="$lab_ip" 'index($4, ip "/") == 1 {print $2}' | head -n1)"
+      fi
       if [[ -n "$lab_iface" ]]; then
         docker exec "$node_container" iptables -t nat -C POSTROUTING \
           -s 10.244.0.0/16 -o "$lab_iface" -j MASQUERADE >/dev/null 2>&1 ||

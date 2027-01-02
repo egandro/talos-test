@@ -5,7 +5,7 @@
 #   valkey-primary.valkey.svc.cluster.local (Valkey 7.2)
 #   garage.garage.svc.cluster.local:3900 (Garage S3)
 #
-# All HTTP(S) traffic goes through ingress-nginx at NGINX_IP. SSH
+# All HTTP(S) traffic goes through office-ingress at OFFICE_INGRESS_IP. SSH
 # (gitlab-shell) shares the same MetalLB IP on port GITLAB_SSH_PORT.
 
 global:
@@ -26,7 +26,7 @@ global:
   ingress:
     enabled: true
     apiVersion: networking.k8s.io/v1
-    class: nginx
+    class: office-ingress
     configureCertmanager: false
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
@@ -233,7 +233,7 @@ gitlab:
       type: LoadBalancer
       annotations:
         metallb.io/allow-shared-ip: nginx
-        metallb.io/loadBalancerIPs: 172.16.173.222
+        metallb.io/loadBalancerIPs: 172.16.30.200
     metrics:
       enabled: true
       serviceMonitor:

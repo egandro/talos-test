@@ -6,8 +6,8 @@ namespace. Payload PVCs use `WORKLOAD_STORAGE_CLASS` (default `cephfs`, installe
 `make cephfs-csi`); `local-path-provisioner` is only installed as a fallback
 default if the cluster has no default StorageClass.
 
-All UIs use the existing ingress-nginx LoadBalancer on `vmbr1`:
-`172.16.173.222`.
+All UIs use the office-ingress LoadBalancer on `vmbr3`:
+`172.16.30.200`.
 
 ## Endpoints and default credentials
 
@@ -21,7 +21,7 @@ Grafana's default password is **`changeme`** (`GRAFANA_ADMIN_PASSWORD` in
 `env.sample` and the script default). The current value is in `.env`.
 
 Prometheus and Alertmanager have no login: anyone who can reach
-`172.16.173.222` can open them. They are only exposed on the internal lab network.
+`172.16.30.200` can open them. They are only exposed on the private/office network.
 Add ingress basic-auth later if the lab network is not trusted.
 
 To change the Grafana password, update `GRAFANA_ADMIN_PASSWORD` in `.env` and
@@ -33,13 +33,13 @@ Grafana so it picks up the new password.
 The hostnames must exist before `make monitoring` runs, because step-ca uses
 them for the ACME HTTP-01 challenge. All three point at the ingress address.
 
-`/etc/hosts` on the workstation, and
-`../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts`:
+`/etc/hosts` on the workstation / Technitium records in
+`../proxmox-docker-testing/config/technitium.json`:
 
 ```text
-172.16.173.222 grafana.lab.home.arpa
-172.16.173.222 prometheus.lab.home.arpa
-172.16.173.222 alertmanager.lab.home.arpa
+172.16.30.200 grafana.lab.home.arpa
+172.16.30.200 prometheus.lab.home.arpa
+172.16.30.200 alertmanager.lab.home.arpa
 ```
 
 The certificates are issued by the `step-ca-acme` ClusterIssuer

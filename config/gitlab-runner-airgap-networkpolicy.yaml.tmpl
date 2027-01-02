@@ -1,5 +1,5 @@
 # Airgap runner: job pods may only talk to DNS and the lab's GitLab/registry
-# (ingress-nginx). Everything else, including the internet, is denied.
+# (office-ingress). Everything else, including the internet, is denied.
 # Requires a CNI that enforces NetworkPolicy (Talos: kube-network-policies).
 #
 # Image pulls are done by the kubelet on the node and are not affected.
@@ -34,7 +34,7 @@ spec:
             cidr: ${NGINX_IP}/32
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+              kubernetes.io/metadata.name: office-ingress
       ports:
         - {protocol: TCP, port: 80}
         - {protocol: TCP, port: 443}
@@ -67,7 +67,7 @@ spec:
             cidr: ${NGINX_IP}/32
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ingress-nginx
+              kubernetes.io/metadata.name: office-ingress
       ports:
         - {protocol: TCP, port: 80}
         - {protocol: TCP, port: 443}

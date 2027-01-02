@@ -34,6 +34,7 @@ MACHINE_DEPLOYMENT="${CLUSTER_NAME}-pve2-local"
 MACHINE_TEMPLATE="${CLUSTER_NAME}-pve2-local"
 BOOTSTRAP_TEMPLATE="${CLUSTER_NAME}-worker"
 NAT_POOL="${CLUSTER_NAME}-nat"
+FABRIC_POOL="${CAPMOX_FABRIC_POOL_NAME:-${CLUSTER_NAME}-fabric}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
@@ -161,6 +162,14 @@ ${MATCH_TAGS_YAML}        matchPolicy: exact
             bridge: vmbr1
             model: virtio
             defaultIPv4: true
+          - name: net2
+            bridge: vmbr2
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: ${FABRIC_POOL}
       checks:
         skipCloudInitStatus: true
       metadataSettings:

@@ -1,7 +1,7 @@
 # Grafana alerts to ntfy
 
 The lab runs an ntfy server in `proxmox-docker-testing`
-(`https://ntfy.lab.home.arpa`, `172.16.173.17`; see its `doc/ntfy.md`). PVE and
+(`https://ntfy.lab.home.arpa`, `172.16.10.17`; see its `doc/ntfy.md`). PVE and
 PBS already send their notifications there. This page sends Grafana (and
 Alertmanager) alerts to the same server, so they show up together, for example
 in the GNOME notification center.
@@ -14,9 +14,9 @@ make monitoring-notifications
 
 (`scripts/install-monitoring-notifications.sh`.) It:
 
-- adds `172.16.173.17 ntfy.lab.home.arpa` to
-  `../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts` (dnsmasq reloads it
-  live) and checks that ntfy answers over TLS. Add the same line to
+- adds `172.16.10.17 ntfy.lab.home.arpa` to
+  `../proxmox-docker-testing/config/technitium.json` (apply with `make
+  technitium`) and checks that ntfy answers over TLS. Add the same line to
   `/etc/hosts` on the workstation;
 - stores the step-ca root in the ConfigMap `monitoring/ntfy-ca`;
 - configures Alertmanager (helm `--reuse-values`) with an `ntfy` receiver as the
@@ -96,7 +96,7 @@ adjust the path accordingly). Not applied by this repo yet.
 Pods do not trust the lab CA, so the webhook must be given it. Get the root:
 
 ```bash
-curl -sk https://172.16.173.16:9000/roots.pem          # step-ca, as in install-monitoring.sh
+curl -sk https://172.16.10.16:9000/roots.pem          # step-ca, as in install-monitoring.sh
 # or: ../proxmox-docker-testing/step-ca/certs/root_ca.crt
 ```
 

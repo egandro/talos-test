@@ -1,0 +1,98 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: @@CLUSTER_NAME@@-@@PLANE@@-ingress-@@PVE@@
+  namespace: @@NAMESPACE@@
+spec:
+  template:
+    spec:
+      allowedNodes:
+        - @@PVE@@
+      templateSelector:
+        matchTags:
+@@TEMPLATE_MATCH_TAGS@@
+        matchPolicy: exact
+      vmIDRange:
+        start: @@VMID_START@@
+        end: @@VMID_END@@
+      format: qcow2
+      full: true
+      numSockets: 1
+      numCores: @@INGRESS_CORES@@
+      memoryMiB: @@INGRESS_MEMORY_MB@@
+      pool: @@CAPI_POOL@@
+      tags:
+        - ingress
+        - @@PLANE@@
+        - @@PVE@@
+      storage: @@MACHINE_STORAGE@@
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: @@INGRESS_DISK_GB@@
+      network:
+        networkDevices:
+          - name: net0
+            bridge: @@BRIDGE_NAT@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_NAT_POOL_NAME@@
+          - name: net1
+            bridge: @@BRIDGE_LAB@@
+            model: virtio
+            defaultIPv4: true
+          - name: net2
+            bridge: @@BRIDGE_FABRIC@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_FABRIC_POOL_NAME@@
+          - name: @@EXTRA_NIC_NAME@@
+            bridge: @@EXTRA_BRIDGE@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@EXTRA_POOL_NAME@@
+      checks:
+        skipCloudInitStatus: true
+      metadataSettings:
+        providerIDInjection: true
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: @@CLUSTER_NAME@@-@@PLANE@@-ingress-@@PVE@@
+  namespace: @@NAMESPACE@@
+  labels:
+    cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+spec:
+  clusterName: @@CLUSTER_NAME@@
+  replicas: 1
+  selector:
+    matchLabels: {}
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: @@CLUSTER_NAME@@
+        node-role.kubernetes.io/node: ""
+        ingress-plane: @@PLANE@@
+        ingress-pve: @@PVE@@
+    spec:
+      clusterName: @@CLUSTER_NAME@@
+      version: @@KUBERNETES_VERSION@@
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: TalosConfigTemplate
+          name: @@CLUSTER_NAME@@-worker
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: @@CLUSTER_NAME@@-@@PLANE@@-ingress-@@PVE@@

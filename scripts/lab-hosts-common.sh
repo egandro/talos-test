@@ -1,17 +1,17 @@
 # Sourced by the registry scripts.
 # The lab names every Talos node must resolve (image pulls use the node's own DNS, which does
-# not know them): GITLAB_HOST, REGISTRY_HOST and AK_HOST -> NGINX_IP, plus what .env adds:
-#   LAB_HOST_ALIASES        replaces the default names for NGINX_IP
-#   LAB_EXTRA_HOST_ALIASES  more names for NGINX_IP, e.g. "ntfy.lab.home.arpa"
+# not know them): GITLAB_HOST, REGISTRY_HOST and AK_HOST -> OFFICE_INGRESS_IP, plus what .env adds:
+#   LAB_HOST_ALIASES        replaces the default names for OFFICE_INGRESS_IP
+#   LAB_EXTRA_HOST_ALIASES  more names for OFFICE_INGRESS_IP, e.g. "ntfy.lab.home.arpa"
 #   LAB_EXTRA_HOST_ENTRIES  entries for other IPs, "IP name [name...]" separated by ";",
-#                           e.g. "172.16.173.50 nas.lab.home.arpa;10.0.0.5 a b"
+#                           e.g. "<ip> nas.lab.home.arpa;10.0.0.5 a b"
 # Services are installed and removed without touching the node config; `make lab-hosts`
 # adds names to a running cluster.
 
 # JSON: [{"ip": "...", "aliases": ["..."]}, ...]
 lab_hosts_wanted() {
   local domain="${LAB_DOMAIN:-lab.home.arpa}"
-  local ip="${NGINX_IP:-172.16.173.222}"
+  local ip="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
   local names="${LAB_HOST_ALIASES:-${GITLAB_HOST:-gitlab.$domain} ${REGISTRY_HOST:-registry.$domain} ${AK_HOST:-artifacts.$domain}}"
   jq -cn --arg ip "$ip" --arg names "$names ${LAB_EXTRA_HOST_ALIASES:-}" --arg extra "${LAB_EXTRA_HOST_ENTRIES:-}" '
     [{ip: $ip, aliases: ($names | split(" ") | map(select(length > 0)) | unique)}]

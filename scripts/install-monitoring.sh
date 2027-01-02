@@ -27,9 +27,9 @@ ALERTMANAGER_HOST="${ALERTMANAGER_HOST:-alertmanager.${LAB_DOMAIN:-lab.home.arpa
 GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
 GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-changeme}"
 
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
-VMBR1_DNSMASQ_IP="${VMBR1_DNSMASQ_IP:-172.16.173.10}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
+VMBR1_DNSMASQ_IP="${VMBR1_DNSMASQ_IP:?set VMBR1_DNSMASQ_IP in config/network.env}"
 
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
@@ -40,7 +40,7 @@ ROOT_CERT="$RENDERED_DIR/step-ca-roots.pem"
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in helm kubectl curl tar; do
+for cmd in helm kubectl curl tar envsubst; do
   command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
@@ -88,8 +88,8 @@ fi
 
 kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
-kubectl -n ingress-nginx get service/ingress-nginx-controller >/dev/null 2>&1 ||
-  die "ingress-nginx not found; run 'make ingress' first"
+kubectl -n office-ingress get service/office-ingress-controller >/dev/null 2>&1 ||
+  die "office-ingress not found; run 'make talos-ingress-nodes' and 'make ingress' first"
 kubectl get storageclass "$WORKLOAD_STORAGE_CLASS" >/dev/null 2>&1 ||
   die "StorageClass $WORKLOAD_STORAGE_CLASS not found; run 'make cephfs-csi' (or set WORKLOAD_STORAGE_CLASS)"
 
@@ -105,9 +105,9 @@ check_dns() {
 
   if ((missing)); then
     cat >&2 <<EOF
-error: monitoring hostnames do not resolve to $NGINX_IP via dnsmasq ($VMBR1_DNSMASQ_IP).
+error: monitoring hostnames do not resolve to $NGINX_IP via Technitium ($VMBR1_DNSMASQ_IP).
 
-Add these lines to ../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts:
+Add these records to ../proxmox-docker-testing/config/technitium.json (or run make technitium):
 
   $NGINX_IP $GRAFANA_HOST
   $NGINX_IP $PROMETHEUS_HOST
@@ -189,8 +189,12 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
   --set alertmanager.alertmanagerSpec.storage.volumeClaimTemplate.spec.storageClassName="$WORKLOAD_STORAGE_CLASS" \
   --wait --timeout 15m
 
-log "creating the ingress-nginx ServiceMonitor"
-kubectl apply -f "$root_dir/config/ingress-nginx-servicemonitor.yaml" >/dev/null
+log "creating the ingress-nginx ServiceMonitors"
+for ns in management-ingress office-ingress public-ingress; do
+  kubectl get namespace "$ns" >/dev/null 2>&1 || continue
+  INGRESS_NAMESPACE="$ns" envsubst '${INGRESS_NAMESPACE}' \
+    <"$root_dir/config/ingress-nginx-servicemonitor.yaml" | kubectl apply -f - >/dev/null
+done
 
 if ((grafana_password_changed)); then
   log "restarting Grafana to apply the new admin password"
@@ -237,7 +241,7 @@ Monitoring is ready.
   Prometheus:   https://${PROMETHEUS_HOST}
   Alertmanager: https://${ALERTMANAGER_HOST}
 
-All hostnames resolve to the ingress-nginx address ${NGINX_IP} on vmbr1.
+All hostnames resolve to the office-ingress address ${NGINX_IP} on vmbr3.
 
 Grafana login: ${GRAFANA_ADMIN_USER} / password from GRAFANA_ADMIN_PASSWORD
 
@@ -247,7 +251,7 @@ Make sure these lines are present in /etc/hosts on this workstation:
   ${NGINX_IP} ${PROMETHEUS_HOST}
   ${NGINX_IP} ${ALERTMANAGER_HOST}
 
-and in ../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts:
+and in ../proxmox-docker-testing/config/technitium.json:
 
   ${NGINX_IP} ${GRAFANA_HOST}
   ${NGINX_IP} ${PROMETHEUS_HOST}

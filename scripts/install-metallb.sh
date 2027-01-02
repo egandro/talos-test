@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install MetalLB and the lab L2 address pool on the CAPMOX cluster.
+# Install MetalLB and the management, office and public L2 address pools.
 set -Eeuo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,8 +15,12 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 METALLB_VERSION="${TALOS_METALLB_VERSION:-v0.16.2}"
-METALLB_POOL="${TALOS_METALLB_POOL:-172.16.173.222-172.16.173.224}"
-METALLB_INTERFACE="${TALOS_METALLB_INTERFACE:-eth1}"
+MANAGEMENT_POOL="${MANAGEMENT_METALLB_POOL:?set MANAGEMENT_METALLB_POOL in config/network.env}"
+MANAGEMENT_INTERFACE="${MANAGEMENT_METALLB_INTERFACE:-${TALOS_METALLB_INTERFACE:-eth1}}"
+OFFICE_POOL="${OFFICE_METALLB_POOL:?set OFFICE_METALLB_POOL in config/network.env}"
+OFFICE_INTERFACE="${OFFICE_METALLB_INTERFACE:-eth3}"
+PUBLIC_POOL="${PUBLIC_METALLB_POOL:?set PUBLIC_METALLB_POOL in config/network.env}"
+PUBLIC_INTERFACE="${PUBLIC_METALLB_INTERFACE:-eth3}"
 CLUSTER_DIR="$root_dir/cluster"
 KUBECONFIG_FILE="$CLUSTER_DIR/kubeconfig"
 MANIFEST_URL="https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml"
@@ -29,8 +33,10 @@ case "${1:-}" in
     cat <<EOF
 Usage: $(basename "$0") [--uninstall]
 
-Install MetalLB $METALLB_VERSION, namespace metallb-system and L2 pool
-$METALLB_POOL on interface $METALLB_INTERFACE.
+Install MetalLB $METALLB_VERSION, namespace metallb-system and the L2 pools:
+  management  $MANAGEMENT_POOL on $MANAGEMENT_INTERFACE (vmbr1, all nodes)
+  office      $OFFICE_POOL on $OFFICE_INTERFACE (vmbr3, ingress-plane=office nodes)
+  public      $PUBLIC_POOL on $PUBLIC_INTERFACE (vmbr4, ingress-plane=public nodes)
 
 --uninstall removes MetalLB and its pool resources.
 EOF
@@ -65,29 +71,80 @@ kubectl -n metallb-system rollout restart daemonset/speaker >/dev/null 2>&1 || t
 kubectl -n metallb-system rollout status deployment/controller --timeout=300s >/dev/null
 kubectl -n metallb-system rollout status daemonset/speaker --timeout=300s >/dev/null
 
-log "configuring pool $METALLB_POOL on $METALLB_INTERFACE"
-kubectl apply -f - >/dev/null <<EOF
+log "configuring MetalLB pools (management, office, public)"
+kubectl apply -f - >/dev/null <<YAML
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
-  name: talos-pool
+  name: management
   namespace: metallb-system
 spec:
   addresses:
-    - ${METALLB_POOL}
+    - ${MANAGEMENT_POOL}
 ---
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
-  name: talos-l2
+  name: management-l2
   namespace: metallb-system
 spec:
   ipAddressPools:
-    - talos-pool
+    - management
   interfaces:
-    - ${METALLB_INTERFACE}
-EOF
+    - ${MANAGEMENT_INTERFACE}
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: office
+  namespace: metallb-system
+spec:
+  addresses:
+    - ${OFFICE_POOL}
+  autoAssign: false
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: office-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - office
+  nodeSelectors:
+    - matchLabels:
+        ingress-plane: office
+  interfaces:
+    - ${OFFICE_INTERFACE}
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: public
+  namespace: metallb-system
+spec:
+  addresses:
+    - ${PUBLIC_POOL}
+  autoAssign: false
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: public-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - public
+  nodeSelectors:
+    - matchLabels:
+        ingress-plane: public
+  interfaces:
+    - ${PUBLIC_INTERFACE}
+YAML
 
 kubectl -n metallb-system get pods
 echo
-echo "MetalLB ready: pool $METALLB_POOL on $METALLB_INTERFACE"
+echo "MetalLB ready:"
+echo "  management: $MANAGEMENT_POOL on $MANAGEMENT_INTERFACE (all nodes)"
+echo "  office:     $OFFICE_POOL on $OFFICE_INTERFACE (ingress-plane=office)"
+echo "  public:     $PUBLIC_POOL on $PUBLIC_INTERFACE (ingress-plane=public)"

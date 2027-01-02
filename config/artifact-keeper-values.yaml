@@ -60,7 +60,7 @@ dependencyTrack:
 
 ingress:
   enabled: true
-  className: nginx
+  className: office-ingress
   host: artifacts.lab.home.arpa
   annotations:
     cert-manager.io/cluster-issuer: step-ca-acme

@@ -59,7 +59,7 @@ for entry in "${pms[@]}"; do
   if [[ -z "$raw_ip" && -n "$vmid" ]]; then
     raw_ip="$(pve_node_ssh "$node" "qm agent $vmid network-get-interfaces 2>/dev/null" 2>/dev/null |
       jq -r '.[] | .["ip-addresses"][]? | select(."ip-address-type" == "ipv4" and ."ip-address" != "127.0.0.1") | ."ip-address"' 2>/dev/null |
-      grep -E '^172\.16\.173\.' | head -n1 || true)"
+      grep -E '^172\.16\.10\.' | head -n1 || true)"
   fi
   [[ -n "$raw_ip" ]] && node_ips+=("$raw_ip")
 

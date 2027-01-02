@@ -35,7 +35,9 @@ VMID_START="${CAPMOX_VMID_START:-30000}"
 VMID_END="${CAPMOX_VMID_END:-30099}"
 NAT_BRIDGE="${CAPMOX_BRIDGE_NAT:-vmbr0}"
 LAB_BRIDGE="${CAPMOX_BRIDGE_LAB:-vmbr1}"
+FABRIC_BRIDGE="${CAPMOX_BRIDGE_FABRIC:-vmbr2}"
 NAT_POOL="${CLUSTER_NAME}-nat"
+FABRIC_POOL="${CAPMOX_FABRIC_POOL_NAME:-${CLUSTER_NAME}-fabric}"
 BOOTSTRAP_TEMPLATE="${CLUSTER_NAME}-worker"
 REGION="${PROXMOX_CSI_REGION:-lab}"
 
@@ -153,6 +155,14 @@ ${MATCH_TAGS_YAML}        matchPolicy: exact
             bridge: ${LAB_BRIDGE}
             model: virtio
             defaultIPv4: true
+          - name: net2
+            bridge: ${FABRIC_BRIDGE}
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: ${FABRIC_POOL}
       checks:
         skipCloudInitStatus: true
       metadataSettings:

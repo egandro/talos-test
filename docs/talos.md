@@ -31,12 +31,12 @@ the node's own IP, not the VIP):
 ```bash
 export TALOSCONFIG="$PWD/cluster/talosconfig"
 
-talosctl -n 172.16.173.42 logs machined
-talosctl -n 172.16.173.42 logs kubelet
-talosctl -n 172.16.173.42 read /etc/os-release
-talosctl -n 172.16.173.42 get links
-talosctl -n 172.16.173.42 dashboard
-talosctl -n 172.16.173.42 copy /var/log/messages ./messages
+talosctl -n 172.16.10.42 logs machined
+talosctl -n 172.16.10.42 logs kubelet
+talosctl -n 172.16.10.42 read /etc/os-release
+talosctl -n 172.16.10.42 get links
+talosctl -n 172.16.10.42 dashboard
+talosctl -n 172.16.10.42 copy /var/log/messages ./messages
 ```
 
 `talosctl` has no `ssh` or interactive `shell` command; it exposes read/log/
@@ -76,7 +76,7 @@ privileged `hostPath` volume; see [`kvm.md`](kvm.md) for pod/GitLab Runner
 examples and caveats.
 
 ```bash
-talosctl -n 172.16.173.42 ls -l /dev/kvm
+talosctl -n 172.16.10.42 ls -l /dev/kvm
 ```
 
 ## Console / out-of-band

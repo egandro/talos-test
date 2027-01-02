@@ -17,7 +17,7 @@ for env_file in "$root_dir/env.sample" "$root_dir/.env" "$root_dir/config/networ
 done
 
 STEPCA_CONTAINER="${STEPCA_CONTAINER:-step-ca}"
-STEPCA_VMBR1_IP="${STEPCA_VMBR1_IP:-172.16.173.16}"
+STEPCA_VMBR1_IP="${STEPCA_VMBR1_IP:?set STEPCA_VMBR1_IP in config/network.env}"
 STEPCA_ACME_DIRECTORY="${STEPCA_ACME_DIRECTORY:-https://${STEPCA_VMBR1_IP}:9000/acme/acme/directory}"
 CERT_MANAGER_VERSION="${CERT_MANAGER_VERSION:-v1.22.0}"
 CLUSTER_DIR="$root_dir/cluster"
@@ -34,7 +34,7 @@ done
 export KUBECONFIG="$KUBECONFIG_FILE"
 
 # Usage: install-cert-manager.sh [--uninstall]
-if [[ "${1:-}" == "--uninstall" ]]; then kubectl delete clusterissuer/step-ca-acme --ignore-not-found; helm uninstall cert-manager -n cert-manager 2>/dev/null || true; kubectl delete crd -l app.kubernetes.io/instance=cert-manager --ignore-not-found; kubectl delete namespace cert-manager --ignore-not-found --wait=false; exit 0; fi
+if [[ "${1:-}" == "--uninstall" ]]; then kubectl delete clusterissuer/step-ca-acme clusterissuer/step-ca-acme-public clusterissuer/step-ca-acme-management --ignore-not-found; helm uninstall cert-manager -n cert-manager 2>/dev/null || true; kubectl delete crd -l app.kubernetes.io/instance=cert-manager --ignore-not-found; kubectl delete namespace cert-manager --ignore-not-found --wait=false; exit 0; fi
 
 if ! docker exec "$STEPCA_CONTAINER" sh -c "ip -4 addr show | grep -q '${STEPCA_VMBR1_IP}/'" >/dev/null 2>&1; then
   die "step-ca is not on vmbr1 at ${STEPCA_VMBR1_IP}; attach it to the vmbr1 network first"
@@ -109,13 +109,15 @@ fi
 kubectl wait --for=condition=Established \
   crd/clusterissuers.cert-manager.io --timeout=120s >/dev/null
 
-log "creating ClusterIssuer step-ca-acme"
+log "creating ClusterIssuers step-ca-acme, step-ca-acme-public, step-ca-acme-management"
 mkdir -p "$CLUSTER_DIR/rendered"
 envsubst < "$root_dir/config/step-ca-issuer.yaml.tmpl" \
   > "$CLUSTER_DIR/rendered/step-ca-issuer.yaml"
 kubectl apply -f "$CLUSTER_DIR/rendered/step-ca-issuer.yaml"
 
-kubectl wait --for=condition=Ready clusterissuer/step-ca-acme --timeout=120s ||
-  die "ClusterIssuer step-ca-acme did not become Ready"
+for issuer in step-ca-acme step-ca-acme-public step-ca-acme-management; do
+  kubectl wait --for=condition=Ready "clusterissuer/$issuer" --timeout=120s ||
+    die "ClusterIssuer $issuer did not become Ready"
+done
 
 log "cert-manager is ready; run 'make ingress' next"

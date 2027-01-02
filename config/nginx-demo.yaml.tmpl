@@ -44,9 +44,9 @@ metadata:
   name: nginx-demo
   namespace: default
   annotations:
-    cert-manager.io/cluster-issuer: step-ca-acme
+    cert-manager.io/cluster-issuer: step-ca-acme-public
 spec:
-  ingressClassName: nginx
+  ingressClassName: ${INGRESS_CLASS_PUBLIC}
   tls:
     - hosts:
         - ${NGINX_HOST}

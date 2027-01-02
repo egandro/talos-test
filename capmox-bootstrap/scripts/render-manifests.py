@@ -86,7 +86,7 @@ network_policies = e('TALOS_NETWORK_POLICIES', 'true').lower() in ('1', 'true', 
 flannel_patch = f"""apiVersion: v1alpha1
 kind: KubeFlannelCNIConfig
 extraArgs:
-  - --iface={e('CAPMOX_VIP_INTERFACE')}{chr(10) + 'kubeNetworkPoliciesEnabled: true' if network_policies else ''}"""
+  - --iface={e('CAPMOX_FLANNEL_INTERFACE', 'eth2')}{chr(10) + 'kubeNetworkPoliciesEnabled: true' if network_policies else ''}"""
 
 talos_api_access_patch = """machine:
   features:
@@ -140,6 +140,7 @@ worker_patches = [
     install_patch,
     kubelet_patch,
     trusted_roots_patch,
+    flannel_patch,
 ]
 if registry_patch:
     control_patches.append(registry_patch)
@@ -147,6 +148,9 @@ if registry_patch:
 
 replacements = {
     "@@CAPMOX_NAT_POOL_NAME@@": e("CAPMOX_NAT_POOL_NAME"),
+    "@@CAPMOX_FABRIC_POOL_NAME@@": e("CAPMOX_FABRIC_POOL_NAME"),
+    "@@CAPMOX_OFFICE_POOL_NAME@@": e("CAPMOX_OFFICE_POOL_NAME"),
+    "@@CAPMOX_PUBLIC_POOL_NAME@@": e("CAPMOX_PUBLIC_POOL_NAME"),
     "@@NAT_IP_RANGES@@": e("CAPMOX_NAT_IP_RANGES"),
     "@@NAT_PREFIX@@": e("CAPMOX_NAT_PREFIX"),
     "@@NAT_GATEWAY@@": e("CAPMOX_NAT_GATEWAY"),
@@ -156,6 +160,12 @@ replacements = {
     "@@LAB_PREFIX@@": e("CAPMOX_LAB_PREFIX"),
     "@@LAB_GATEWAY@@": e("CAPMOX_LAB_GATEWAY"),
     "@@LAB_METRIC@@": e("CAPMOX_LAB_METRIC"),
+    "@@FABRIC_IP_RANGES@@": e("CAPMOX_FABRIC_IP_RANGES"),
+    "@@FABRIC_PREFIX@@": e("CAPMOX_FABRIC_PREFIX"),
+    "@@OFFICE_IP_RANGES@@": e("CAPMOX_OFFICE_IP_RANGES"),
+    "@@OFFICE_PREFIX@@": e("CAPMOX_OFFICE_PREFIX"),
+    "@@PUBLIC_IP_RANGES@@": e("CAPMOX_PUBLIC_IP_RANGES"),
+    "@@PUBLIC_PREFIX@@": e("CAPMOX_PUBLIC_PREFIX"),
     "@@CLUSTER_NAME@@": e("CAPMOX_CLUSTER_NAME"),
     "@@NAMESPACE@@": e("CAPMOX_NAMESPACE"),
     "@@VIP@@": e("CAPMOX_VIP"),
@@ -178,6 +188,7 @@ replacements = {
     "@@CAPI_POOL@@": e("CAPMOX_CAPI_POOL", "capi"),
     "@@BRIDGE_NAT@@": e("CAPMOX_BRIDGE_NAT"),
     "@@BRIDGE_LAB@@": e("CAPMOX_BRIDGE_LAB"),
+    "@@BRIDGE_FABRIC@@": e("CAPMOX_BRIDGE_FABRIC", "vmbr2"),
     "@@CONTROL_PLANE_STRATEGIC_PATCHES@@": patch_block(control_patches),
     "@@WORKER_STRATEGIC_PATCHES@@": patch_block(worker_patches),
 }

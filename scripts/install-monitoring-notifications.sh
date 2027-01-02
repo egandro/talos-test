@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Send Alertmanager and Grafana alerts to the lab's ntfy server
-# (proxmox-docker-testing: https://ntfy.lab.home.arpa, 172.16.173.17).
+# (proxmox-docker-testing: https://ntfy.lab.home.arpa).
 #
-#   - makes sure the ntfy name resolves (dnsmasq extra.hosts + a CoreDNS-independent check)
+#   - makes sure the ntfy name resolves (Technitium + a CoreDNS-independent check)
 #   - stores the step-ca root in the ConfigMap monitoring/ntfy-ca (pods do not trust the lab CA)
 #   - Alertmanager: adds an "ntfy" receiver as the default route (helm --reuse-values)
 #   - Grafana: provisions the "ntfy" contact point and makes it the default policy
@@ -28,10 +28,10 @@ MONITORING_NAMESPACE="${MONITORING_NAMESPACE:-monitoring}"
 KUBE_PROMETHEUS_STACK_VERSION="${KUBE_PROMETHEUS_STACK_VERSION:-97.3.1}"
 GRAFANA_HOST="${GRAFANA_HOST:-grafana.${LAB_DOMAIN}}"
 NTFY_HOST="${NTFY_HOST:-ntfy.${LAB_DOMAIN}}"
-NTFY_IP="${NTFY_IP:-172.16.173.17}"
+NTFY_IP="${NTFY_IP:?set NTFY_IP in env.sample/.env}"
 NTFY_TOPIC_ALERTMANAGER="${NTFY_TOPIC_ALERTMANAGER:-alertmanager}"
 NTFY_TOPIC_GRAFANA="${NTFY_TOPIC_GRAFANA:-grafana}"
-STEPCA_URL="${STEPCA_URL:-https://172.16.173.16:9000}"
+STEPCA_URL="${STEPCA_URL:?set STEPCA_URL in config/network.env}"
 EXTRA_HOSTS="${EXTRA_HOSTS:-$root_dir/../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts}"
 
 KUBECONFIG_FILE="$root_dir/cluster/kubeconfig"

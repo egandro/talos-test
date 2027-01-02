@@ -72,7 +72,7 @@ ak admin audit list --action REPOSITORY_DELETED --per-page 50 | jq -c '.items[]|
 ```
 
 **Client IPs are not useful in the lab.** Every request, from CI pods, from nodes and from your workstation, shows
-as the ingress-nginx controller's pod IP (`10.244.1.81` at the time of writing). Filter by user, not by IP.
+as the office-ingress controller's pod IP (`10.244.1.81` at the time of writing). Filter by user, not by IP.
 
 ## 3. Downloads: who pulled what
 

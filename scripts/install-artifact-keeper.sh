@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install Artifact Keeper (https://github.com/artifact-keeper/artifact-keeper) with its
-# Helm chart (artifact-keeper-iac), behind ingress-nginx with a step-ca certificate,
+# Helm chart (artifact-keeper-iac), behind office-ingress with a step-ca certificate,
 # using a database in the lab PostgreSQL (make postgresql).
 #
 #   install-artifact-keeper.sh              install / update (idempotent)
@@ -33,7 +33,7 @@ AK_SERVICEMONITOR="${AK_SERVICEMONITOR:-true}"
 AK_DB_NAMESPACE="${AK_DB_NAMESPACE:-${POSTGRES_NAMESPACE:-postgresql}}"
 AK_DB_NAME="${AK_DB_NAME:-artifact_keeper}"
 AK_DB_USER="${AK_DB_USER:-artifact_keeper}"
-NGINX_IP="${NGINX_IP:-172.16.173.222}"
+NGINX_IP="${OFFICE_INGRESS_IP:?set OFFICE_INGRESS_IP in config/network.env}"
 RELEASE=artifact-keeper
 export AK_NAMESPACE AK_HOST AK_ADMIN_SECRET AK_STORAGE_SIZE AK_OPENSEARCH AK_SCANNING WORKLOAD_STORAGE_CLASS \
   AK_SERVICEMONITOR AK_DB_NAMESPACE AK_DB_NAME AK_DB_USER
@@ -80,10 +80,10 @@ kubectl get clusterissuer/step-ca-acme >/dev/null 2>&1 ||
   die "ClusterIssuer step-ca-acme not found; run 'make cert-manager' first"
 kubectl -n "$AK_DB_NAMESPACE" get pod/postgresql-0 >/dev/null 2>&1 ||
   die "PostgreSQL not found in $AK_DB_NAMESPACE; run 'make postgresql' first"
-kubectl get namespace ingress-nginx >/dev/null 2>&1 ||
-  die "ingress-nginx not found; run 'make ingress' first"
+kubectl get namespace office-ingress >/dev/null 2>&1 ||
+  die "office-ingress not found; run 'make talos-ingress-nodes' and 'make ingress' first"
 getent hosts "$AK_HOST" >/dev/null 2>&1 ||
-  echo "warning: $AK_HOST does not resolve here; add '$NGINX_IP $AK_HOST' to /etc/hosts and dnsmasq extra.hosts (step-ca needs it for the ACME challenge)" >&2
+  echo "warning: $AK_HOST does not resolve here; add '$NGINX_IP $AK_HOST' to /etc/hosts and the Technitium records (step-ca needs it for the ACME challenge)" >&2
 
 kubectl create namespace "$AK_NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 

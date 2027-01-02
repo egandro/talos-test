@@ -2,7 +2,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: ingress-nginx-controller
-  namespace: ingress-nginx
+  namespace: ${INGRESS_NAMESPACE}
   labels:
     app.kubernetes.io/name: ingress-nginx
 spec:
@@ -12,7 +12,7 @@ spec:
       app.kubernetes.io/component: controller
   namespaceSelector:
     matchNames:
-      - ingress-nginx
+      - ${INGRESS_NAMESPACE}
   endpoints:
     - port: metrics
       interval: 30s

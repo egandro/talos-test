@@ -46,7 +46,7 @@ ingress:
   s3:
     api:
       enabled: true
-      className: nginx
+      className: office-ingress
       annotations:
         cert-manager.io/cluster-issuer: step-ca-acme
       hosts:

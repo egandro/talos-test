@@ -33,7 +33,7 @@ What the policy allows (`config/gitlab-runner-airgap-networkpolicy.yaml.tmpl`):
 
 | Pods | Egress allowed |
 | --- | --- |
-| Job pods | DNS (CoreDNS), GitLab and registry (`NGINX_IP` and ingress-nginx), plus `GITLAB_RUNNER_AIRGAP_ALLOW_CIDRS` |
+| Job pods | DNS (CoreDNS), GitLab and registry (`OFFICE_INGRESS_IP` and office-ingress), plus `GITLAB_RUNNER_AIRGAP_ALLOW_CIDRS` |
 | Runner manager | DNS, GitLab and registry, Kubernetes API (`6443` on the lab /24) |
 
 Everything else is denied. This is IP based (no hostname rules); kubelet still

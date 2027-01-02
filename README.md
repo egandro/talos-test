@@ -20,11 +20,11 @@ Bootstrap therefore overrides the controller image with a build of CAPMOX
 PR #978 (`go-proxmox v0.12.0`) via `CAPMOX_IMAGE`:
 
 ```bash
-CAPMOX_IMAGE=172.16.173.250:5000/cluster-api-provider-proxmox:fix-972-nodetpl
+CAPMOX_IMAGE=172.16.10.250:5000/cluster-api-provider-proxmox:fix-972-nodetpl
 ```
 
 The image is served by the local TLS registry container `capmox-bugfix-registry` on
-`pve-cluster_vmbr1` (`172.16.173.250:5000`); `kind.sh` and
+`pve-cluster_vmbr1` (`172.16.10.250:5000`); `kind.sh` and
 `render-manifests.py` configure containerd/Talos TLS trust for it. The image
 also includes the node-aware `templateSelector` patch: each PVE node has a
 local template (`pve1=9001 pve2=9002 pve3=9003`) and CAPMOX selects the
@@ -45,6 +45,7 @@ make templates-status # show templates/image/pool info
 # bootstrap the workload cluster with a temporary kind cluster
 make bootstrap        # create kind cluster and install CAPMOX/Talos CAPI providers
 make talos-cluster          # apply manifests, wait for the workload cluster, save kubeconfig/talosconfig
+make talos-ingress-nodes    # add dedicated office/public ingress workers (2 per plane)
 make bootstrap-status # optional bootstrap kind status
 make talos-pivot            # install providers in Talos and pivot management
 make talos-cluster-status   # optional workload cluster status (after pivot)
@@ -87,51 +88,61 @@ kubectl get nodes
 
 ## Network
 
-`vmbr1` is `172.16.173.0/24`. The lab address map is in
-`../proxmox-docker-testing/doc/network.md`.
+Five-plane lab network; see [`docs/network-vision.md`](docs/network-vision.md)
+and `../proxmox-docker-testing/doc/network.md`.
 
-See [`docs/network-vision.md`](docs/network-vision.md) for the planned
-three-plane layout (management `vmbr1` + `vmbr0` NAT uplink, overlay fabric
-`vmbr3`, world `vmbr4`).
+| Bridge | Plane | Talos / CAPMOX pool |
+| --- | --- | --- |
+| `vmbr0` | NAT egress | `172.30.0.40-99` |
+| `vmbr1` | management | `172.16.10.40-99` (API VIP `172.16.10.30`) |
+| `vmbr2` | fabric (Flannel `eth2`) | `172.16.20.40-99` |
+| `vmbr3` | office/private | office ingress nodes `172.16.30.40-99` |
+| `vmbr4` | public/DMZ | public ingress nodes `172.16.40.40-99` |
 
-Cluster-specific addresses:
+All nodes have `net0` NAT + `net1` management + `net2` fabric. Dedicated
+office ingress workers add `net3` (`vmbr3`); dedicated public ingress workers
+add `net4` (`vmbr4`); two of each are pinned to separate Proxmox hosts by
+`make talos-ingress-nodes`.
 
-- API VIP: `172.16.173.30`
-- MetalLB pool: `172.16.173.222–224`
-- Talos node addresses: DHCP `172.16.173.100–199`
+MetalLB and ingress-nginx are split per plane:
 
-The API VIP and MetalLB IPs float on `vmbr1` (`eth1`). Talos's built-in
-Flannel CNI is used automatically; no extra CNI install is needed.
+| Plane | MetalLB VIPs | Ingress controller / class |
+| --- | --- | --- |
+| management | `172.16.10.200-249` on `vmbr1` (`eth1`) | `management-ingress` (regular workers) |
+| office | `172.16.30.200-249` on `vmbr3` (`eth3`) | `office-ingress` (office nodes) |
+| public | `172.16.40.200-249` on `vmbr4` (`eth3`) | `public-ingress` (public nodes) |
 
-See [`docs/metallb.md`](docs/metallb.md) for separate `internal-network`
-(`vmbr3`) and `external-network` (`vmbr4`) MetalLB VIP classes on dedicated
-CAPMOX nodes.
+Internal lab apps (GitLab, registry, monitoring, Artifact Keeper, Garage S3)
+use the office ingress `172.16.30.200`; the public nginx demo uses
+`172.16.40.200`. See [`docs/metallb.md`](docs/metallb.md).
 
 ### DNS
 
-The lab dnsmasq serves static records from
-`../proxmox-docker-testing/dnsmasq/hosts.d/` and reloads them live via
-`--hostsdir`. Add the cluster names to that directory, for example in
-`extra.hosts`:
+Technitium in `proxmox-docker-testing` serves the lab records (see
+`../proxmox-docker-testing/doc/technitium.md` for the host `/etc/hosts` block):
 
 ```text
-172.16.173.30  talos-api.lab.home.arpa
-172.16.173.222 nginx.lab.home.arpa
-172.16.173.222 grafana.lab.home.arpa
-172.16.173.222 prometheus.lab.home.arpa
-172.16.173.222 alertmanager.lab.home.arpa
-172.16.173.222 gitlab.lab.home.arpa
-172.16.173.222 registry.lab.home.arpa
-172.16.173.222 valkey.lab.home.arpa
-172.16.173.222 postgres.lab.home.arpa
-172.16.173.222 garage.lab.home.arpa
-172.16.173.16  ca.lab.home.arpa
+172.16.10.30  talos-api.lab.home.arpa
+172.16.30.200 grafana.lab.home.arpa
+172.16.30.200 prometheus.lab.home.arpa
+172.16.30.200 alertmanager.lab.home.arpa
+172.16.30.200 gitlab.lab.home.arpa
+172.16.30.200 registry.lab.home.arpa
+172.16.30.200 valkey.lab.home.arpa
+172.16.30.200 postgres.lab.home.arpa
+172.16.30.200 artifacts.lab.home.arpa
+172.16.30.21  garage.lab.home.arpa
+172.16.30.201 cnpg-rw.lab.home.arpa
+172.16.30.202 cnpg-ro.lab.home.arpa
+172.16.30.203 valkey-ha.lab.home.arpa
+172.16.40.200 nginx.lab.home.arpa
+172.16.10.16  ca.lab.home.arpa
 ```
 
 For workstation access, add the same lines to `/etc/hosts` (or point the
-workstation at the lab DNS `172.16.173.10`).
+workstation at Technitium `172.16.10.10`).
 
-Use `https://172.16.173.30:6443` or `https://talos-api.lab.home.arpa:6443`.
+Use `https://172.16.10.30:6443` or `https://talos-api.lab.home.arpa:6443`.
 Use the individual node IPs with `talosctl`, not the VIP. See
 [`docs/talos.md`](docs/talos.md) for node access (no SSH; `talosctl -n <ip>`,
 `kubectl debug node/...`, Proxmox console).
@@ -142,21 +153,21 @@ Image pulls are done by the node's container runtime, which uses the **node's ow
 CoreDNS. The nodes get their DNS server from DHCP (`172.30.0.1`), and that server does not know
 `*.lab.home.arpa`, so a pull from `registry.lab.home.arpa` (GitLab registry) or `artifacts.lab.home.arpa`
 failed with `lookup ... on 127.0.0.53:53: no such host`, even though pods resolve the names (CoreDNS
-forwards to the lab dnsmasq). The GitLab registry had the same problem.
+forwards to the lab Technitium DNS). The GitLab registry had the same problem.
 
 `make lab-hosts` is the workaround: it adds Talos `machine.network.extraHostEntries`
-(the node's `/etc/hosts`) on all nodes, no reboot, mapping `NGINX_IP` to the GitLab, registry and
-Artifact Keeper host names. `make cluster-use-gitlab-registry` and `make cluster-use-ak-registry` run it
-itself. Notes:
+(the node's `/etc/hosts`) on all nodes, no reboot, mapping `OFFICE_INGRESS_IP` (`172.16.30.200`) to
+the GitLab, registry and Artifact Keeper host names. `make cluster-use-gitlab-registry` and
+`make cluster-use-ak-registry` run it itself. Notes:
 
-- The entries must follow `NGINX_IP`; rerun the target if the ingress address changes. Re-running is
-  safe: names a node already has are skipped (Talos appends list entries, so earlier versions piled
-  up duplicates; they are harmless). More names go in `.env`: `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"`
-  (names for `NGINX_IP`) and `LAB_EXTRA_HOST_ENTRIES="172.16.173.50 nas.lab.home.arpa;10.0.0.5 x y"`
-  (other IPs), see `env.sample`.
+- The entries must follow `OFFICE_INGRESS_IP`; rerun the target if the office ingress address
+  changes. Re-running is safe: names a node already has are skipped (Talos appends list entries, so
+  earlier versions piled up duplicates; they are harmless). More names go in `.env`:
+  `LAB_EXTRA_HOST_ALIASES="a.lab.home.arpa"` (names for `OFFICE_INGRESS_IP`) and
+  `LAB_EXTRA_HOST_ENTRIES="172.16.10.50 nas.lab.home.arpa;10.0.0.5 x y"` (other IPs), see `env.sample`.
 - `./scripts/lab-hosts.sh --uninstall` removes the whole `extraHostEntries` list.
-- The proper fix is a DNS server for the nodes that knows the lab names (for example the lab
-  dnsmasq on `172.16.173.10`, which also forwards public names) set in the machine config
+- The proper fix is a DNS server for the nodes that knows the lab names (for example Technitium on
+  `172.16.10.10`, which also forwards public names) set in the machine config
   (`machine.network.nameservers`) or handed out by DHCP.
 - Check on a node: `talosctl -e <cp-ip> -n <node-ip> read /etc/hosts`.
 - The GitLab registry keeps its data in Garage and by default redirects pulls to Garage's in-cluster
@@ -241,10 +252,10 @@ Makefile `all` target follows this order.
 make cephfs-token  # CephX user/key + cephfs-secret (ceph-csi)
 make cephfs-csi    # ceph-csi CephFS driver + default StorageClass cephfs
 make proxmox-csi   # optional Proxmox CSI plugin + local-zfs StorageClass
-make metallb       # MetalLB L2 pool 172.16.173.222-224 on vmbr1
-make cert-manager  # reuse clusterctl cert-manager + create step-ca ACME issuer
-make ingress       # install ingress-nginx
-make nginx-demo    # deploy a demo site with a step-ca cert
+make metallb       # MetalLB L2 pools for management/office/public
+make cert-manager  # reuse clusterctl cert-manager + create step-ca ACME issuers
+make ingress       # install management-ingress (+ office/public when nodes exist)
+make nginx-demo    # deploy the public demo at nginx.lab.home.arpa
 make monitoring    # install Prometheus, Grafana and Alertmanager via Helm
 make proxmox-monitoring # Proxmox VE exporter, scrape config and Grafana dashboard
 make metrics-server # install metrics-server for kubectl top / HPA
@@ -272,15 +283,21 @@ make gitlab-runner-airgap     # airgap runner + NetworkPolicy (existing workers)
 
 `clusterctl init` already installs cert-manager (non-Helm, tied to the CAPI
 version). `make cert-manager` reuses that installation instead of fighting its
-Helm ownership, creates the `step-ca-acme` ClusterIssuer, adds the `acme`
-provisioner to step-ca if it is missing (using `STEPCA_PASSWORD` from `.env`),
-and forwards `lab.home.arpa` DNS lookups to the lab dnsmasq. It only installs
+Helm ownership, creates the `step-ca-acme`, `step-ca-acme-public` and
+`step-ca-acme-management` ClusterIssuers, adds the `acme` provisioner to
+step-ca if it is missing (using `STEPCA_PASSWORD` from `.env`), and forwards
+`lab.home.arpa` DNS lookups to Technitium. It only installs
 cert-manager via Helm if none exists; keep `CERT_MANAGER_VERSION` aligned with
 CAPI's bundled cert-manager version.
 
-`make ingress` installs ingress-nginx with its LoadBalancer pinned to
-`172.16.173.222`, and `make nginx-demo` deploys a demo nginx at `https://nginx.lab.home.arpa` with a
-certificate from step-ca (`nginx-demo-tls`).
+`make ingress` installs the ingress-nginx controllers per plane:
+`management-ingress` at `172.16.10.200` (regular workers), `office-ingress` at
+`172.16.30.200` on `ingress-plane=office` nodes, and `public-ingress` at
+`172.16.40.200` on `ingress-plane=public` nodes. Office/public controllers are
+skipped when no matching ingress nodes exist (`make talos-ingress-nodes`).
+`make nginx-demo` deploys the public demo at `https://nginx.lab.home.arpa`
+(`172.16.40.200`, class `public-ingress`) with a certificate from step-ca
+(`nginx-demo-tls`).
 
 ## Monitoring
 
@@ -288,7 +305,7 @@ certificate from step-ca (`nginx-demo-tls`).
 (Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics) into the
 `monitoring` namespace.
 
-All UIs share the ingress-nginx address `172.16.173.222`:
+All UIs share the office-ingress address `172.16.30.200`:
 
 | Endpoint | URL | Authentication |
 | --- | --- | --- |
@@ -327,10 +344,10 @@ Proxmox cluster dashboard.
 `proxmox-monitoring` workload, creates the read-only
 `prometheus@pve!proxmox-monitoring` API token, and downloads and provisions the
 **Proxmox via Prometheus** dashboard. It targets the PVE `vmbr1` addresses
-`172.16.173.11–13`.
+`172.16.10.11–13`.
 
 `make garage-cluster-monitoring` scrapes the external Garage S3 cluster from
-`proxmox-docker-testing` (`172.16.173.31–39:3903/metrics`, job `garage`, bearer
+`proxmox-docker-testing` (`172.16.20.31–39:3903/metrics`, job `garage`, bearer
 token from `GARAGE_METRICS_TOKEN` or
 `../proxmox-docker-testing/storage/garage/secrets.env`) via ScrapeConfig
 `monitoring/garage`, and provisions the official **Garage** Grafana dashboard
@@ -371,9 +388,10 @@ dynamic StorageClass, placement details, and coexistence notes.
 
 ### MetalLB
 
-`make metallb` installs MetalLB and the L2 pool `172.16.173.222-224` on
-`vmbr1` (`eth1`); `make metallb-remove` removes it. Needs no cert-manager and
-must run before `make ingress`.
+`make metallb` installs MetalLB and the L2 pools for management (`vmbr1`),
+office (`vmbr3`) and public (`vmbr4`); `make metallb-remove` removes it. Needs
+no cert-manager and must run before `make ingress`. See
+[`docs/metallb.md`](docs/metallb.md).
 
 ### Proxmox CSI storage (`local-zfs`, optional)
 

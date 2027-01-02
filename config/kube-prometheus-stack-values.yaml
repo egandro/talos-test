@@ -1,7 +1,7 @@
 # kube-prometheus-stack values for the Talos test cluster.
 #
-# All UIs are served through the existing ingress-nginx LoadBalancer
-# (NGINX_IP / 172.16.173.222) with certificates from step-ca.
+# All UIs are served through the office-ingress LoadBalancer
+# (OFFICE_INGRESS_IP / 172.16.30.200) with certificates from step-ca.
 
 crds:
   enabled: true
@@ -14,7 +14,7 @@ grafana:
 
   ingress:
     enabled: true
-    ingressClassName: nginx
+    ingressClassName: office-ingress
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:
@@ -48,7 +48,7 @@ grafana:
 prometheus:
   ingress:
     enabled: true
-    ingressClassName: nginx
+    ingressClassName: office-ingress
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:
@@ -100,7 +100,7 @@ prometheus:
 alertmanager:
   ingress:
     enabled: true
-    ingressClassName: nginx
+    ingressClassName: office-ingress
     annotations:
       cert-manager.io/cluster-issuer: step-ca-acme
     hosts:

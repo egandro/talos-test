@@ -16,6 +16,33 @@ spec:
   prefix: @@NAT_PREFIX@@
   gateway: @@NAT_GATEWAY@@
 ---
+apiVersion: ipam.cluster.x-k8s.io/v1alpha2
+kind: GlobalInClusterIPPool
+metadata:
+  name: @@CAPMOX_FABRIC_POOL_NAME@@
+spec:
+  addresses:
+    - "@@FABRIC_IP_RANGES@@"
+  prefix: @@FABRIC_PREFIX@@
+---
+apiVersion: ipam.cluster.x-k8s.io/v1alpha2
+kind: GlobalInClusterIPPool
+metadata:
+  name: @@CAPMOX_OFFICE_POOL_NAME@@
+spec:
+  addresses:
+    - "@@OFFICE_IP_RANGES@@"
+  prefix: @@OFFICE_PREFIX@@
+---
+apiVersion: ipam.cluster.x-k8s.io/v1alpha2
+kind: GlobalInClusterIPPool
+metadata:
+  name: @@CAPMOX_PUBLIC_POOL_NAME@@
+spec:
+  addresses:
+    - "@@PUBLIC_IP_RANGES@@"
+  prefix: @@PUBLIC_PREFIX@@
+---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
 metadata:
@@ -125,6 +152,14 @@ spec:
             bridge: @@BRIDGE_LAB@@
             model: virtio
             defaultIPv4: true
+          - name: net2
+            bridge: @@BRIDGE_FABRIC@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_FABRIC_POOL_NAME@@
       checks:
         skipCloudInitStatus: true
       metadataSettings:
@@ -213,6 +248,14 @@ spec:
             bridge: @@BRIDGE_LAB@@
             model: virtio
             defaultIPv4: true
+          - name: net2
+            bridge: @@BRIDGE_FABRIC@@
+            model: virtio
+            defaultIPv4: false
+            ipPoolRef:
+              - apiGroup: ipam.cluster.x-k8s.io
+                kind: GlobalInClusterIPPool
+                name: @@CAPMOX_FABRIC_POOL_NAME@@
       checks:
         skipCloudInitStatus: true
       metadataSettings:

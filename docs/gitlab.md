@@ -9,8 +9,8 @@ GitLab CE runs from the GitLab Helm chart with external stateful services:
 | Valkey | `bitnami/valkey` 7.0.2 / Valkey 9.2.2 | `valkey` |
 | Garage (S3) | `garage/garage` 0.10.9 / Garage 2.6.0 | `garage` |
 
-All GitLab and registry HTTP(S) traffic goes through the existing
-ingress-nginx at `172.16.173.222`. GitLab Shell shares that same MetalLB address
+All GitLab and registry HTTP(S) traffic goes through office-ingress at
+`172.16.30.200`. GitLab Shell shares that same MetalLB address
 on port `10222`.
 
 ## Install order
@@ -45,20 +45,20 @@ The token is sent with every request, so keep the admin UI on HTTPS.
 
 ## DNS / hosts
 
-Append to `/etc/hosts` and
-`../proxmox-docker-testing/dnsmasq/hosts.d/extra.hosts`:
+Append to `/etc/hosts` and the Technitium records in
+`../proxmox-docker-testing/config/technitium.json`:
 
 ```text
-172.16.173.222 valkey.lab.home.arpa
-172.16.173.222 postgres.lab.home.arpa
-172.16.173.222 garage.lab.home.arpa
+172.16.30.200 valkey.lab.home.arpa
+172.16.30.200 postgres.lab.home.arpa
+172.16.30.21 garage.lab.home.arpa
 ```
 
 GitLab and registry are already present:
 
 ```text
-172.16.173.222 gitlab.lab.home.arpa
-172.16.173.222 registry.lab.home.arpa
+172.16.30.200 gitlab.lab.home.arpa
+172.16.30.200 registry.lab.home.arpa
 ```
 
 ## Passwords and OpenSSL

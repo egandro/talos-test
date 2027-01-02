@@ -16,7 +16,7 @@ Check a node:
 
 ```bash
 export TALOSCONFIG="$PWD/cluster/talosconfig"
-talosctl -n 172.16.173.40 ls -l /dev/kvm
+talosctl -n 172.16.10.40 ls -l /dev/kvm
 ```
 
 ## Mounting `/dev/kvm` into a pod
